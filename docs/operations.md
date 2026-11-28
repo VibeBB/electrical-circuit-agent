@@ -345,73 +345,62 @@ root. For standalone runs specify `--user circuit`; in the server image use the
 `openhands` user created by the SDK. Docker itself does not guarantee
 determinism, so published digests are locked.
 
-## CI/CD and digest lock
+## CI/CD and releases
 
 | Workflow | Role |
 |---|---|
 | `ci.yml` | fast verification plus tools image/smoke/standard verification depending on change scope |
-| `publish-circuit-images.yml` | GHCR tools/server publishing, post-publish smoke, lock update bot PR |
+| `publish-circuit-images.yml` | GHCR tools/server candidates and digest-pair provenance |
 | `locked-image-check.yml` | Digest-pinned image and launcher smoke verification on main push and weekly |
 | `main-ci-failure-issue.yml` | Filing CI/image failure Issues on main and closing them on green |
 | `check-dependency-updates.yml` | Weekly PPA/PyPI/GitHub/CERN/action update report |
 | `workflow-lint.yml` | actionlint workflow validation and zizmor static analysis, uploaded to code scanning |
 
 The only required secret is `GITHUB_TOKEN`. Require `fast`, `fast (3.13)`,
-`docker-smoke`, `plugin-load`, and `zizmor` in branch protection. The publish workflow publishes
-`ghcr.io/vibebb/circuit-tools` and `ghcr.io/vibebb/circuit-server`, and creates
-`docker/image-digests.json` for the first time via a bot PR. Filling a missing
-lock with placeholders is forbidden. The publisher can dispatch lock-branch
-CI and uses the Actions API to approve a bot PR's `pull_request` run held as
-`action_required`. That approval is not a PR review. The lock PR waits for
-required checks and, if it touches CODEOWNERS-owned paths, manual approval
-from `@uist1idrju3i`. After merging, the publisher dispatches `ci.yml`,
-`locked-image-check.yml`, and `workflow-lint.yml` on main as observational
-runs recorded in the step summary. When the publisher instead exits at the
-required-check deadline with auto-merge armed (or a human merges the bot
-PR), the merge fires no push workflows; `digest-lock-sweep.yml` covers that
-case by backfilling the same three dispatches for recently-merged
-`bot/update-image-digests-*` PRs whose merge SHA has no run on main yet.
+`docker-smoke`, `plugin-load`, and `zizmor` in branch protection.
 
-The publish flow pushes only the immutable `<sha>-tools` and
-`<sha>-latest-source` tags; `:latest` on both images is promoted with
-`docker buildx imagetools create` only after the Trivy
-fixable-HIGH/CRITICAL SARIF gate on the pushed digest passes, so a failing
-image never serves `:latest` and a gate failure leaves the previous good
-tag untouched. imagetools copies the manifest server-side, so attestations
-and the SBOM keep referencing the same digest. On a gate failure the JSON
-diagnostic scan still runs and the blocking fixable findings are rendered
-into the job summary; artifact uploads are `hashFiles`-guarded so skipped
-scans do not produce a second red "Path does not exist" step.
+A human maintainer creates an unsigned `vX.Y.Z` tag on main after the
+version PR merges. The tag must match the version files. Release reruns
+refuse to change an existing GitHub Release, including a draft.
 
-`release.yml` accepts a `dry_run` input that computes the version, runs the
-verify and install-smoke jobs, and builds the release zip while skipping
-every write (push, version-bump PR, merge, tag, `gh release create`). The
-bump-version job's state machine lives in `scripts/release_bump.sh`, covered
-by `tests/test_release_bump.py` (stubbed `gh`/`git` rehearse the dry-run,
-direct-push, and PR-fallback flows). Use it to rehearse the release flow
-end-to-end before the first real release.
+The publisher builds the tools image and the server from that exact tools
+digest. After their gates pass, the publisher attests the pairing against
+the final server digest. A run with `skip_tools` never attests a release
+candidate. The protected `production` job revalidates both digests and
+publishes `circuit-image-pair.json` with its signed bundle in the GitHub Release.
+Registry tag updates are separate operations, so only the verified Release
+manifest—not an individual registry tag—establishes a matched pair.
 
-`publish-circuit-images.yml` accepts a `dry_run` dispatch input that rehearses
-the whole pipeline: the images build into the local daemon (`--load`, never
-pushed) and the Trivy SARIF/JSON gates, the SPDX SBOM chain, measurements, and
-the tools smoke still run, while the irreversible steps are skipped — no
-immutable-tag pushes, no `:latest` promotion, no provenance or SBOM
-attestations, no SARIF uploads to code scanning, and no digest-lock PR or
-post-merge dispatches. The run's step summary lists the skipped steps.
+For a versioned install, resolve the Release metadata and use the two
+returned digest references. From a trusted checkout of the version tag
+(with GitHub CLI installed), run:
 
-The publisher creates a GitHub build-provenance attestation for the
-`circuit-tools` and `circuit-server` images and stores each URL in the
-corresponding lock entry (`circuit_tools` is mirrored into the plugin
-lock). When the URL is present,
-`locked-image-check.yml` verifies the image digest against
-`publish-circuit-images.yml` before pulling it. The workflow preserves its
-image-internal Konnect smoke and also prewarms the locked image through
-`circuit_launcher.py`, runs `doctor` and the shipped LED-loop authoring gate,
-and uploads its reports even on failure. Locks without attestation metadata
-fail the check: every publish since the attestation step landed emits all
-four fields, so a missing entry means the attestation stage regressed and
-skipping verification would hide it. A failed provenance verification also
-fails the image check.
+```bash
+PYTHONPATH=plugins/circuit/scripts python3 - <<'PY'
+import subprocess
+from pathlib import Path
+
+from circuit_release_image import resolve
+
+pair = resolve(Path("plugins/circuit/.plugin/plugin.json"))
+head = subprocess.check_output(["git", "rev-parse", "HEAD"], encoding="utf-8").strip()
+if pair.commit != head:
+    raise SystemExit("release metadata does not match this checkout")
+print(pair.tools)
+print(pair.server)
+PY
+```
+
+Use this same read-only command if post-publication verification fails;
+never modify an existing Release to retry. Installed launchers verify the
+signed manifest before obtaining the tools image. Without release assets,
+default-branch and legacy installs can use the checked-in lock only when
+the tag does not carry the release verifier. A missing bundle, signature
+failure or other verification error stops the install; it does not select a
+different image. Repository checkouts retain their development locks.
+
+The image publish workflow supports a `dry_run` dispatch: it builds and
+checks local images without registry writes, attestations or SARIF uploads.
 
 The scheduled dependency check writes Markdown and JSON reports under the
 runner's temporary directory, adds the run URL to the Markdown and step
@@ -1812,16 +1801,6 @@ they lapse.
 
 CI and image-publishing jobs use `step-security/harden-runner` in audit-only mode. It observes network egress without blocking requests; per-run insights are available in the GitHub Actions job summary.
 
-## Digest-lock PR verification
-
-The publisher dispatches `ci.yml` and `workflow-lint.yml` on the lock branch, then polls the authoritative required-check set for up to 15 minutes. Non-required failures do not block publishing; a concluded required-check failure or a PR closed without merge fails the job. A PR merged externally triggers the existing post-merge main workflows without waiting for their results. If required checks remain pending at the deadline, the publisher arms squash auto-merge with branch deletion and exits successfully so branch protection can complete the merge.
-
-SPDX generation prefers the GHCR registry source, writes temporary data under
-the runner's temporary directory, and disables file metadata. The publisher
-removes file entries and relationships involving files to produce the
-package-level SPDX-2.3 SBOM. A guard reports disk space and the attested SBOM
-size after transformation and fails above 16 MiB; the full Syft SBOM is
-uploaded as a 90-day workflow-run artifact.
 
 ## Python canary promotion policy
 
@@ -1851,10 +1830,8 @@ failure — the leg does not silently revert to advisory.
 Configure the following in repository Settings rather than in workflows:
 
 - Require code-owner review in the `main` ruleset. A PR that changes paths
-  covered by `.github/CODEOWNERS` (including `/.github/`,
-  `/scripts/release_bump.sh`, and `/scripts/publish_image_pin_pr.sh`) waits
-  for manual approval from `@uist1idrju3i`. This applies to bot digest-lock
-  and version-bump PRs when they change an owned path. Auto-merge waits
+  covered by `.github/CODEOWNERS`, including workflows and their release
+  validators, waits for approval from `@uist1idrju3i`. Auto-merge waits
   for required checks and any required review. The owner's ruleset bypass
   applies only to pull requests; bots have no bypass.
 - The Dependency graph must stay enabled for `dependency-review.yml` to

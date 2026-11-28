@@ -1,9 +1,9 @@
 # Repackage layer applied to the SDK-built circuit-server image before the
-# digest is locked. Nothing invokes pip at runtime (dependencies are
+# final digest is attested. Nothing invokes pip at runtime (dependencies are
 # uv-installed at image build), but the shipped pip payload vendors
 # urllib3/msgpack/setuptools copies the Trivy gate flags. Strip it, plus the
 # dead uv cache that would keep scanning stale package copies.
-ARG BASE_IMAGE=ghcr.io/vibebb/circuit-server:latest
+ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 USER root
 RUN rm -rf \

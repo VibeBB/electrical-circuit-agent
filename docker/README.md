@@ -39,17 +39,14 @@ compatibility. For standalone runs specify `--user circuit`; in the server
 image use the `openhands` user created by the SDK.
 
 Docker itself does not guarantee determinism. The publish workflow on main
-publishes the tools/server images to GHCR and records the actual digests in
-`docker/image-digests.json`.
+publishes tools/server candidates to GHCR. Development uses the checked-in
+`docker/image-digests.json` lock.
 
 ## GHCR publishing and lock
 
-Publishing is done by `.github/workflows/publish-circuit-images.yml`. After the
-tools image is verified, the OpenHands SDK v1.59.0 server image is built, with
-the immutable tags `<commit>-tools` and `<commit>-latest-source` plus the
-`latest` alias. Lock updates are separated into bot PRs. The publish workflow
-checks required PR statuses for up to 30 minutes, ignores non-required failures,
-and arms squash auto-merge with branch deletion when checks pass or remain pending.
+The publisher builds the server from the exact tools digest. To obtain a
+supported tools/server pair, use the signed Release manifest as described in
+[Operations](../docs/operations.md#cicd-and-releases).
 
 The tools image carries a GitHub build-provenance attestation. Its URL is
 stored with the `circuit_tools` entry in the root lock and mirrored plugin

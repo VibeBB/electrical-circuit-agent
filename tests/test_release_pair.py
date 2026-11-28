@@ -1,0 +1,99 @@
+import json
+import subprocess
+from email.message import Message
+from pathlib import Path
+from urllib.error import HTTPError
+
+import pytest
+from plugins.circuit.scripts import circuit_release_image as resolver
+from scripts import validate_release_candidate as candidate
+
+SOURCE = "b" * 40
+TOOLS = f"{candidate.TOOLS}@sha256:{'a' * 64}"
+SERVER = f"{candidate.SERVER}@sha256:{'d' * 64}"
+
+
+@pytest.mark.parametrize("match", [True, False])
+def test_candidate_requires_server_proof_of_the_selected_tools(
+    monkeypatch: pytest.MonkeyPatch, match: bool
+) -> None:
+    def inspect(package: str, tag: str) -> str:
+        assert tag == f"{SOURCE}-{'tools' if package == candidate.TOOLS else 'server'}"
+        return TOOLS if package == candidate.TOOLS else SERVER
+
+    def attest(_args: list[str], *, encoding: str, timeout: int) -> str:
+        assert f"oci://{SERVER}" in _args
+        assert candidate.PAIR_PREDICATE in _args
+        assert SOURCE in _args
+        assert encoding == "utf-8" and timeout > 0
+        predicate = {"tools": TOOLS if match else SERVER, "source": SOURCE}
+        return json.dumps([{"verificationResult": {"statement": {"predicate": predicate}}}])
+
+    def tools_attest(args: list[str], *, check: bool, timeout: int) -> None:
+        assert f"oci://{TOOLS}" in args and SOURCE in args
+        assert check and timeout > 0
+
+    monkeypatch.setattr(candidate, "_image", inspect)
+    monkeypatch.setattr(subprocess, "run", tools_attest)
+    monkeypatch.setattr(subprocess, "check_output", attest)
+    if match:
+        assert candidate.verify_candidate(SOURCE) == (TOOLS, SERVER)
+    else:
+        with pytest.raises(ValueError, match="does not bind"):
+            candidate.verify_candidate(SOURCE)
+
+
+def test_manifest_requires_two_digest_pins_for_the_expected_packages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    manifest = tmp_path / resolver.MANIFEST
+    plugin = tmp_path / "plugin.json"
+    bundle = tmp_path / resolver.BUNDLE
+    plugin.write_text('{"version":"1.2.3"}', encoding="utf-8")
+    bundle.write_text("signed bundle", encoding="utf-8")
+    candidate.write_manifest(manifest, "v1.2.3", SOURCE, TOOLS, SERVER)
+
+    def which(_name: str) -> str:
+        return "/usr/bin/gh"
+
+    monkeypatch.setattr(resolver.shutil, "which", which)
+
+    def signed(args: list[str], **_kwargs: object) -> None:
+        assert resolver.RELEASE_WORKFLOW in args
+        assert "refs/tags/v1.2.3" in args
+        assert SOURCE in args
+
+    monkeypatch.setattr(subprocess, "run", signed)
+    assert resolver.verify_local(plugin, manifest, bundle) == (TOOLS, SERVER, SOURCE)
+    bad = manifest.read_text(encoding="utf-8").replace(SERVER, TOOLS)
+    manifest.write_text(bad, encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid"):
+        resolver.verify_local(plugin, manifest, bundle)
+
+
+def test_present_manifest_with_missing_bundle_never_falls_back(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    plugin = tmp_path / "plugin.json"
+    plugin.write_text('{"version":"1.2.3"}', encoding="utf-8")
+
+    def download(tag: str, asset: str) -> bytes:
+        assert tag == "v1.2.3"
+        if asset == resolver.MANIFEST:
+            return b"{}"
+        raise HTTPError(asset, 404, "Not Found", Message(), None)
+
+    monkeypatch.setattr(resolver, "_download", download)
+    with pytest.raises(HTTPError):
+        resolver.resolve_if_released(plugin)
+
+
+def test_publisher_gates_pair_on_both_images_and_not_skipping_tools() -> None:
+    workflow = Path(candidate.PUBLISHER).read_text(encoding="utf-8")
+    proof = workflow.split("- name: Attest gated server with the exact tools base", 1)
+    assert "Scan tools image (Trivy SARIF)" in proof[0]
+    assert "Scan server image (Trivy SARIF)" in proof[0]
+    assert "Attest server SBOM" in proof[0]
+    assert "inputs.skip_tools != true" in proof[1].split("uses:", 1)[0]
+    for suffix in (":latest", "main-latest-source", "CUSTOM_TAGS"):
+        assert suffix not in workflow

@@ -52,8 +52,7 @@ update the guard tests in the same commit.
 
 ## Release
 
-Bumps are coordinated by `scripts/release_bump.sh` and `release.yml` (dry-run
-supported). Versions are kept in sync across `pyproject.toml`,
-`plugins/circuit/.plugin/plugin.json`, and `src/circuit/__init__.py`
-(currently `0.1.0`). GHCR images are digest-locked via
-`docker/image-digests.json` and `scripts/publish_image_pin_pr.sh`.
+Use `scripts/bump_version.py` in the version PR to update the version files.
+After that PR merges, a maintainer creates an unsigned version tag. See
+[CI/CD and releases](operations.md#cicd-and-releases) for image verification
+and the protected release job.

@@ -70,6 +70,10 @@ def _check_consistent(versions: dict[str, str]) -> str:
     return current
 
 
+def current_version(root: Path) -> str:
+    return _check_consistent(_read_versions(root))
+
+
 def _bumped(current: str, kind: str) -> str:
     major, minor, patch = (int(x) for x in SEMVER_RE.match(current).groups())  # type: ignore[union-attr]
     if kind == "major":
@@ -126,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join([*VERSION_FILES, UV_LOCK]))
         return 0
     try:
-        current = _check_consistent(_read_versions(root))
+        current = current_version(root)
         if args.set_version:
             new = args.set_version.lstrip("v")
             if not SEMVER_RE.match(new):
