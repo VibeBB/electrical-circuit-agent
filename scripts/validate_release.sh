@@ -16,6 +16,15 @@ commit=$(git rev-parse --verify "$GITHUB_REF^{commit}") || fail "Tag must name a
   fail "Tag, event, and checkout must resolve to the same commit"
 git merge-base --is-ancestor "$commit" refs/remotes/origin/main ||
   fail "Tagged commit is not in main history"
+remote_refs=$(git ls-remote --exit-code origin "$GITHUB_REF" "$GITHUB_REF^{}") ||
+  fail "Cannot resolve the remote tag"
+remote_commit=$(awk -v ref="$GITHUB_REF" '
+  $2 == ref { tag = $1 }
+  $2 == ref "^{}" { peeled = $1 }
+  END { if (tag != "") print (peeled != "" ? peeled : tag) }
+' <<< "$remote_refs")
+[[ "$commit" == "$remote_commit" ]] ||
+  fail "Remote tag and checkout must resolve to the same commit"
 
 endpoint="repos/$GITHUB_REPOSITORY/environments/production"
 gh api "$endpoint" | jq -e '
