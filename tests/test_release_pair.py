@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 from contextlib import nullcontext
 from email.message import Message
 from pathlib import Path
@@ -95,6 +96,17 @@ def test_present_manifest_with_missing_bundle_never_falls_back(
 
 
 @pytest.mark.parametrize("published", [True, False])
+def test_version_bump_refuses_leading_zero() -> None:
+    result = subprocess.run(
+        [sys.executable, "scripts/bump_version.py", "--set", "999.02.0", "--dry-run"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "not X.Y.Z" in result.stderr
+
+
 def test_missing_pair_assets_distinguish_pending_tag_from_public_release(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, published: bool
 ) -> None:
