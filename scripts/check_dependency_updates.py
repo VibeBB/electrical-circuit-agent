@@ -1013,10 +1013,19 @@ def check_kicad_download_pins(repo_root: Path) -> list[Status]:
         arch = "amd64" if package == "kicad-nightly" else "all"
         artifact = f"{package}_{version}_{arch}.deb"
         problems: list[str] = []
-        split = urlsplit(url)
-        if split.hostname != "launchpad.net" or "/kicad-dev-nightly/+files/" not in split.path:
+        try:
+            split = urlsplit(url)
+        except ValueError:
+            split = None
+            problems.append("URL is malformed")
+        prefix = "/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/"
+        if split is not None and (
+            split.scheme != "https"
+            or split.hostname != "launchpad.net"
+            or not split.path.startswith(prefix)
+        ):
             problems.append("URL is outside the KiCad nightly Launchpad files endpoint")
-        if not split.path.endswith("/" + artifact):
+        if split is not None and not split.path.endswith("/" + artifact):
             problems.append(f"URL does not end with {artifact}")
         if not re.fullmatch(r"[0-9a-f]{64}", sha256):
             problems.append("SHA-256 is not 64 lowercase hex characters")
