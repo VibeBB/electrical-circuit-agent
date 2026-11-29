@@ -128,3 +128,10 @@ def test_publisher_gates_pair_on_both_images_and_not_skipping_tools() -> None:
     assert "inputs.skip_tools != true" in proof[1].split("uses:", 1)[0]
     for suffix in (":latest", "main-latest-source", "CUSTOM_TAGS"):
         assert suffix not in workflow
+
+
+def test_release_verifies_the_upload_zip_bundle_before_publishing() -> None:
+    release = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+    verification = release.index('gh attestation verify "$zip"')
+    assert release.index('cp "$ZIP_BUNDLE"') < verification < release.index("gh release create")
+    assert 'signer-digest "$RELEASE_SHA"' in release
