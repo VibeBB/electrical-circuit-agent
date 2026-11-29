@@ -1274,11 +1274,12 @@ docker (`docker run --rm -i --network none --user uid:gid`, workspace mounted
 at its own path). The launcher resolves the tools image in order:
 
 1. `$CIRCUIT_TOOLS_IMAGE` (a full ref, optionally digest-pinned)
-2. `plugins/circuit/tools-image.json`,
-   `plugins/circuit/skills/*/tools-image.json` (the pin ships inside the
-   plugin, rewritten by the publish workflow), or the repo cache's
+2. The verified tools digest from the signed Release pair for an installed
+   version; invalid release metadata stops resolution.
+3. For development or eligible legacy installs, `plugins/circuit/tools-image.json`,
+   `plugins/circuit/skills/*/tools-image.json`, or the repo cache's
    `docker/image-digests.json` (`circuit_tools` entry)
-3. none resolvable, or the pinned ref cannot be pulled -> error
+4. none resolvable, or the pinned ref cannot be pulled -> error
    (docker-only: the launcher never falls back to a local build)
 
 and mounts the first matching source tree read-only at `/plugin-src`
