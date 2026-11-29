@@ -1,7 +1,8 @@
 """Bump the circuit plugin version across every version-bearing file.
 
-Updates plugins/circuit/.plugin/plugin.json, pyproject.toml, the SKILL.md
-frontmatter lines and the circuit-agent package entry in uv.lock. Fails closed
+Updates plugins/circuit/.plugin/plugin.json, pyproject.toml, the package
+version, SKILL.md frontmatter lines and the circuit-agent package entry in
+uv.lock. Fails closed
 if the source files disagree on the current version.
 """
 
@@ -17,6 +18,7 @@ SEMVER_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 VERSION_FILES = [
     "plugins/circuit/.plugin/plugin.json",
     "pyproject.toml",
+    "src/circuit/__init__.py",
     "plugins/circuit/skills/circuit-brief/SKILL.md",
     "plugins/circuit/skills/circuit-firmware/SKILL.md",
     "plugins/circuit/skills/circuit-konnect/SKILL.md",
@@ -29,6 +31,7 @@ VERSION_FILES = [
 _PATTERNS = {
     "plugins/circuit/.plugin/plugin.json": re.compile(r'"version":\s*"([^"]+)"'),
     "pyproject.toml": re.compile(r'(?m)^version = "([^"]+)"'),
+    "src/circuit/__init__.py": re.compile(r'(?m)^__version__ = "([^"]+)"'),
     "plugins/circuit/skills/circuit-brief/SKILL.md": re.compile(r"(?m)^version: (.+)$"),
     "plugins/circuit/skills/circuit-firmware/SKILL.md": re.compile(r"(?m)^version: (.+)$"),
     "plugins/circuit/skills/circuit-konnect/SKILL.md": re.compile(r"(?m)^version: (.+)$"),
