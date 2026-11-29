@@ -55,7 +55,8 @@ def _manifest(data: bytes, tag: str) -> ReleaseImage:
     server = entry.get("server")
     commit = entry.get("commit")
     if (
-        entry.get("tag") != tag
+        entry.keys() != {"tag", "tools", "server", "commit"}
+        or entry.get("tag") != tag
         or not isinstance(tools, str)
         or not tools.startswith(f"{TOOLS}@")
         or not DIGEST_RE.fullmatch(tools.removeprefix(f"{TOOLS}@"))

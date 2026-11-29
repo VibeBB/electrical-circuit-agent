@@ -66,6 +66,11 @@ def test_manifest_requires_two_digest_pins_for_the_expected_packages(
 
     monkeypatch.setattr(subprocess, "run", signed)
     assert resolver.verify_local(plugin, manifest, bundle) == (TOOLS, SERVER, SOURCE)
+    original = manifest.read_text(encoding="utf-8")
+    manifest.write_text(original.rstrip()[:-1] + ', "unexpected": true}', encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid"):
+        resolver.verify_local(plugin, manifest, bundle)
+    manifest.write_text(original, encoding="utf-8")
     bad = manifest.read_text(encoding="utf-8").replace(SERVER, TOOLS)
     manifest.write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="invalid"):
