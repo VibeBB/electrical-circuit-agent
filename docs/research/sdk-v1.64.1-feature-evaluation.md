@@ -45,7 +45,7 @@ Primary sources:
 | Keep the agent-server idle timer fresh during active runs and cover cancellation heartbeat (#7105, #7123) | adopted implicitly | Prevents active plugin sessions from looking idle. |
 | Post full webhook batches off the event publish path (#5972) | adopted implicitly | Server event-delivery correctness; no plugin action. |
 | Accept a `Path` working_dir for remote workspaces (#6674) | adopted implicitly | SDK ergonomics fix; no call-site change required here. |
-| Declare authlib as a dependency (#7140) | adopted | The missing dependency declaration is fixed upstream. In the upstream SDK 1.64.1 `uv.lock` (not necessarily this repository's resolved application lock), authlib 1.9.5, pillow 13.0.0, virtualenv 21.15.6, and filelock 4.2.11 are already above the publish-gate fix floors. In circuit/mech publish workflows the SDK re-resolve step is therefore reduced to the still-vulnerable fsspec, pypdf, aiohttp, oauthlib, and dnspython pins; the floor assertion still checks all ten packages. |
+| Declare authlib as a dependency (#7140) | adopted | The missing dependency declaration is fixed upstream. In the upstream SDK 1.64.1 `uv.lock` (not necessarily this repository's resolved application lock), authlib 1.9.5, pillow 13.0.0, virtualenv 21.15.6, and filelock 4.2.11 are already above the publish-gate fix floors. This repository's own `uv.lock` remains authoritative for what it ships; no repository-specific SDK dependency re-resolution is implied by that upstream comparison. |
 | boto3/posthog/filelock dependency churn | adopted implicitly | Transitive fixes arrive through the SDK lock. |
 
 ## Other family-wide components
