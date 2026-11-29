@@ -118,7 +118,10 @@ def test_missing_pair_assets_distinguish_pending_tag_from_public_release(
 
 def test_publisher_gates_pair_on_both_images_and_not_skipping_tools() -> None:
     workflow = Path(candidate.PUBLISHER).read_text(encoding="utf-8")
-    for path in ("fixtures/smoke-board/**", "scripts/trivy_report_utils.py",):
+    for path in (
+        "fixtures/smoke-board/**",
+        "scripts/trivy_report_utils.py",
+    ):
         assert path in candidate.INPUTS
         assert workflow.count(f'      - "{path}"') == 2
     proof = workflow.split("- name: Attest gated server with the exact tools base", 1)
