@@ -120,14 +120,6 @@ jobs:
             trivy-db-${{ env.TRIVY_DB_WEEK }}-
             trivy-db-
           fail-on-cache-miss: false
-      - name: Save Trivy vulnerability DB cache
-        if: github.ref_name == 'main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/trivy-cache
-          # Unique save key keeps the refreshed DB warm for later runs;
-          # the weekly restore-keys rotate the baseline once per ISO week.
-          key: trivy-db-${{ env.TRIVY_DB_WEEK }}-${{ github.run_id }}
       - name: Resolve source revision
         id: source
         run: |
@@ -178,6 +170,8 @@ jobs:
         background: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-tools
           subject-digest: ${{ steps.tools.outputs.digest }}
           push-to-registry: true
@@ -185,6 +179,10 @@ jobs:
       # a transient stream error mid-scan is fatal inside trivy-action
       # and cannot be retried there, so warm the shared cache-dir first
       # (the java DB is cached for 3 days once downloaded).
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+          cache: true
       - name: Warm Trivy DB caches
         run: |
           set -euo pipefail
@@ -204,11 +202,22 @@ jobs:
               sleep $((attempt * 20))
             done
           done
+      - name: Save Trivy vulnerability DB cache
+        if: github.ref_name == 'main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          # Unique save key keeps the refreshed DB warm for later runs;
+          # the weekly restore-keys rotate the baseline once per ISO week.
+          key: trivy-db-${{ env.TRIVY_DB_WEEK }}-${{ github.run_id }}
       - name: Scan tools image (Trivy SARIF)
         id: trivy-scan-tools
         if: inputs.skip_tools != true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          skip-setup-trivy: true
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           # Scan the sha tag the build pushed — it resolves to the pushed
           # digest remotely on real runs and to the daemon-loaded image in
@@ -222,7 +231,6 @@ jobs:
           # cwd, which races the same way. TRIVY_CACHE_DIR env does NOT
           # override the action's cache-dir input.
           cache-dir: ${{ runner.temp }}/trivy-cache
-          version: v0.76.2
           scanners: vuln,secret,misconfig
           severity: CRITICAL,HIGH
           ignore-unfixed: true
@@ -240,10 +248,11 @@ jobs:
         if: ${{ always() && inputs.skip_tools != true && steps.tools.outputs.digest != '' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           scan-ref: ghcr.io/${{ env.IMAGE_OWNER }}/circuit-tools:${{ github.sha }}-tools
           cache-dir: ${{ runner.temp }}/trivy-cache
-          version: v0.76.2
           scanners: vuln,secret,misconfig,license
           ignore-unfixed: false
           list-all-pkgs: 'true'
@@ -375,6 +384,8 @@ jobs:
         background: true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-tools
           subject-digest: ${{ steps.tools.outputs.digest }}
           sbom-path: ${{ runner.temp }}/circuit-tools.spdx.json
@@ -542,12 +553,14 @@ jobs:
         id: trivy-scan-server
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          skip-setup-trivy: true
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           # Scan the pushed digest on real runs; SERVER_REF carries the
           # daemon-local tag under dry runs.
           scan-ref: ${{ env.SERVER_REF }}
           cache-dir: ${{ runner.temp }}/trivy-cache
-          version: v0.76.2
           scanners: vuln,secret,misconfig
           severity: CRITICAL,HIGH
           ignore-unfixed: true
@@ -562,10 +575,11 @@ jobs:
         if: ${{ always() && env.SERVER_DIGEST != '' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           scan-ref: ${{ env.SERVER_REF }}
           cache-dir: ${{ runner.temp }}/trivy-cache
-          version: v0.76.2
           scanners: vuln,secret,misconfig,license
           ignore-unfixed: false
           list-all-pkgs: 'true'
@@ -598,6 +612,8 @@ jobs:
         background: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-server
           subject-digest: ${{ env.SERVER_DIGEST }}
           push-to-registry: true
@@ -658,6 +674,8 @@ jobs:
         background: true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-server
           subject-digest: ${{ env.SERVER_DIGEST }}
           sbom-path: ${{ runner.temp }}/circuit-server.spdx.json
@@ -697,6 +715,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.skip_tools != true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-server
           subject-digest: ${{ env.SERVER_DIGEST }}
           predicate-type: https://vibebb.org/attestations/image-pair/v1
