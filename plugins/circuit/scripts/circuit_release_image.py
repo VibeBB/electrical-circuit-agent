@@ -195,7 +195,7 @@ def verify_local(
     return image
 
 
-def resolve_if_released(plugin_json: Path) -> ReleaseImage | None:
+def resolve_if_released(plugin_json: Path, *, allow_legacy: bool = True) -> ReleaseImage | None:
     cache = _cache_path(_release_tag(plugin_json))
     cached = _resolve_cached(plugin_json, cache)
     if cached is not None:
@@ -211,17 +211,19 @@ def resolve_if_released(plugin_json: Path) -> ReleaseImage | None:
                 raise
         else:
             raise missing
-        url = f"https://raw.githubusercontent.com/{REPOSITORY}/refs/tags/{tag}/{VERIFIER_PATH}"
+        release_url = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{tag}"
         try:
-            with urlopen(url, timeout=30):
+            with urlopen(release_url, timeout=30):
                 pass
         except HTTPError as exc:
             if exc.code == 404:
                 return None
             raise
-        release_url = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{tag}"
+        if not allow_legacy:
+            raise missing
+        url = f"https://raw.githubusercontent.com/{REPOSITORY}/refs/tags/{tag}/{VERIFIER_PATH}"
         try:
-            with urlopen(release_url, timeout=30):
+            with urlopen(url, timeout=30):
                 pass
         except HTTPError as exc:
             if exc.code == 404:
@@ -249,7 +251,7 @@ def resolve_checkout(plugin_json: Path, root: Path) -> ReleaseImage | None:
     )
     if match.returncode != 0 or match.stdout.strip() != tag:
         return None
-    release = resolve_if_released(plugin_json)
+    release = resolve_if_released(plugin_json, allow_legacy=False)
     if release is not None:
         commit = subprocess.check_output(
             [git, "rev-parse", "--verify", "HEAD"],

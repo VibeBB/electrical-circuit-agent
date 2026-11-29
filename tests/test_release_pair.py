@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 import pytest
+from plugins.circuit.scripts import circuit_launcher as launcher
 from plugins.circuit.scripts import circuit_release_image as resolver
 from scripts import validate_release_candidate as candidate
 
@@ -98,13 +99,20 @@ def test_present_manifest_with_missing_bundle_never_falls_back(
 def test_verified_release_can_be_reused_without_network(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    plugin = tmp_path / "plugin.json"
+    plugin = tmp_path / "installed" / ".plugin" / "plugin.json"
+    plugin.parent.mkdir(parents=True)
     plugin.write_text('{"version":"1.2.3"}', encoding="utf-8")
     manifest = tmp_path / "manifest.json"
     candidate.write_manifest(manifest, "v1.2.3", SOURCE, TOOLS, SERVER)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setattr(resolver.shutil, "which", lambda _: "/usr/bin/gh")
+    monkeypatch.delenv("CIRCUIT_TOOLS_IMAGE", raising=False)
     offline = False
+    present = False
+
+    def which(name: str) -> str:
+        return f"/usr/bin/{name}"
+
+    monkeypatch.setattr(resolver.shutil, "which", which)
 
     def download(tag: str, asset: str) -> bytes:
         assert not offline and tag == "v1.2.3"
@@ -114,18 +122,29 @@ def test_verified_release_can_be_reused_without_network(
         assert not offline and args[-1] == "trusted-root"
         return b"trusted root"
 
-    def verify(args: list[str], **_kwargs: object) -> None:
+    def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        nonlocal present
+        if args[0] == "/usr/bin/docker":
+            assert args[-1] == TOOLS
+            if args[1] == "pull":
+                assert not offline
+                present = True
+            return subprocess.CompletedProcess(args, 0 if present else 1)
         assert Path(args[3]).read_bytes() == manifest.read_bytes()
         assert Path(args[5]).read_bytes() == b"signed bundle"
         assert Path(args[args.index("--custom-trusted-root") + 1]).read_bytes() == b"trusted root"
         assert resolver.RELEASE_WORKFLOW in args and SOURCE in args
+        return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(resolver, "_download", download)
     monkeypatch.setattr(subprocess, "check_output", trusted_root)
-    monkeypatch.setattr(subprocess, "run", verify)
-    assert resolver.resolve_if_released(plugin) == (TOOLS, SERVER, SOURCE)
+    monkeypatch.setattr(subprocess, "run", run)
+    plugin_root = plugin.parent.parent
+    warmed = launcher._ensure_image(plugin_root, prewarm=True)  # pyright: ignore[reportPrivateUsage]
+    assert warmed == TOOLS
     offline = True
-    assert resolver.resolve_if_released(plugin) == (TOOLS, SERVER, SOURCE)
+    local = launcher._ensure_image(plugin_root, pull=False)  # pyright: ignore[reportPrivateUsage]
+    assert local == TOOLS
     (tmp_path / ".cache/vibebb/verified-releases" / resolver.REPOSITORY / "v1.2.3.zip").write_bytes(
         b"invalid archive"
     )
