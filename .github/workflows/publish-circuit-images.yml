@@ -120,14 +120,6 @@ jobs:
             trivy-db-${{ env.TRIVY_DB_WEEK }}-
             trivy-db-
           fail-on-cache-miss: false
-      - name: Save Trivy vulnerability DB cache
-        if: github.ref_name == 'main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/trivy-cache
-          # Unique save key keeps the refreshed DB warm for later runs;
-          # the weekly restore-keys rotate the baseline once per ISO week.
-          key: trivy-db-${{ env.TRIVY_DB_WEEK }}-${{ github.run_id }}
       - name: Resolve source revision
         id: source
         run: |
@@ -187,6 +179,10 @@ jobs:
       # a transient stream error mid-scan is fatal inside trivy-action
       # and cannot be retried there, so warm the shared cache-dir first
       # (the java DB is cached for 3 days once downloaded).
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+          cache: true
       - name: Warm Trivy DB caches
         run: |
           set -euo pipefail
@@ -206,11 +202,20 @@ jobs:
               sleep $((attempt * 20))
             done
           done
+      - name: Save Trivy vulnerability DB cache
+        if: github.ref_name == 'main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          # Unique save key keeps the refreshed DB warm for later runs;
+          # the weekly restore-keys rotate the baseline once per ISO week.
+          key: trivy-db-${{ env.TRIVY_DB_WEEK }}-${{ github.run_id }}
       - name: Scan tools image (Trivy SARIF)
         id: trivy-scan-tools
         if: inputs.skip_tools != true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          skip-setup-trivy: true
           # The job pre-warms this cache; restoring the date-keyed cache over it fails.
           cache: false
           scan-type: image
@@ -550,6 +555,7 @@ jobs:
         id: trivy-scan-server
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          skip-setup-trivy: true
           # The job pre-warms this cache; restoring the date-keyed cache over it fails.
           cache: false
           scan-type: image

@@ -56,8 +56,11 @@ jobs:
             esac
             if [ "$stale" -eq 1 ]; then
               echo "deleting stale cache: $key (id=$id created=$created)"
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || true
-              deleted=$((deleted + 1))
+              if gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id"; then
+                deleted=$((deleted + 1))
+              else
+                echo "::warning::failed to delete stale cache: $key (id=$id)"
+              fi
             fi
           done < "$cache_list"
           echo "deleted $deleted stale cache entries" >> "$GITHUB_STEP_SUMMARY"

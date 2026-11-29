@@ -1,40 +1,93 @@
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _blocks(text: str, needle: str) -> list[str]:
+def _step_blocks(text: str, uses_fragment: str) -> list[str]:
+    lines = text.splitlines()
     blocks: list[str] = []
-    start = 0
-    while True:
-        try:
-            index = text.index(needle, start)
-        except ValueError:
-            return blocks
-        blocks.append(text[index : index + 1800])
-        start = index + len(needle)
+    for index, line in enumerate(lines):
+        if uses_fragment not in line:
+            continue
+        uses_indent = len(line) - len(line.lstrip())
+        end = len(lines)
+        for cursor in range(index + 1, len(lines)):
+            stripped = lines[cursor].strip()
+            indent = len(lines[cursor]) - len(lines[cursor].lstrip())
+            if stripped.startswith("- ") and indent < uses_indent:
+                end = cursor
+                break
+        blocks.append("\n".join(lines[index:end]))
+    return blocks
 
 
-def test_trivy_publish_scans_do_not_restore_over_prewarmed_dbs() -> None:
-    publishers = sorted((ROOT / ".github/workflows").glob("publish*.yml"))
-    assert publishers
-    for workflow in publishers:
-        text = workflow.read_text(encoding="utf-8")
-        blocks = _blocks(text, "uses: aquasecurity/trivy-action@")
-        assert blocks
-        for block in blocks:
-            assert "cache: false" in block, workflow.name
+def _inputs(block: str) -> dict[str, str]:
+    lines = block.splitlines()
+    try:
+        with_index = next(i for i, line in enumerate(lines) if line.strip() == "with:")
+    except StopIteration:
+        return {}
+    with_indent = len(lines[with_index]) - len(lines[with_index].lstrip())
+    result: dict[str, str] = {}
+    for line in lines[with_index + 1 :]:
+        stripped = line.strip()
+        indent = len(line) - len(line.lstrip())
+        if stripped and indent <= with_indent:
+            break
+        if not stripped or stripped.startswith("#"):
+            continue
+        match = re.match(r"([A-Za-z0-9_-]+):\s*(.*)", stripped)
+        if match:
+            result[match.group(1)] = match.group(2)
+    return result
+
+
+def _publishers() -> list[tuple[str, str]]:
+    workflows = sorted((ROOT / ".github/workflows").glob("publish*.yml"))
+    assert workflows
+    return [(workflow.name, workflow.read_text(encoding="utf-8")) for workflow in workflows]
+
+
+def test_trivy_publish_scans_reuse_cached_binary_and_prewarmed_dbs() -> None:
+    for name, text in _publishers():
+        setup_blocks = _step_blocks(text, "uses: aquasecurity/setup-trivy@")
+        assert setup_blocks, name
+        assert any(_inputs(block).get("cache") == "true" for block in setup_blocks), name
+
+        scan_blocks = _step_blocks(text, "uses: aquasecurity/trivy-action@")
+        assert scan_blocks, name
+        warm_start = text.index("- name: Warm Trivy DB caches")
+        warm_end = text.find("\n      - parallel:", warm_start)
+        if warm_end < 0:
+            warm_end = text.find("\n      - name:", warm_start + 10)
+        warm = text[warm_start : warm_end if warm_end >= 0 else len(text)]
+        for block in scan_blocks:
+            inputs = _inputs(block)
+            assert inputs.get("cache") == "false", name
+            assert inputs.get("skip-setup-trivy") == "true", name
+            cache_dir = inputs.get("cache-dir", "")
+            assert cache_dir, name
+            assert cache_dir.rsplit("/", 1)[-1] in warm, (name, cache_dir)
+
+
+def test_trivy_db_save_follows_warmup() -> None:
+    for name, text in _publishers():
+        save = "- name: Save Trivy vulnerability DB cache"
+        if save in text:
+            assert text.index("- name: Warm Trivy DB caches") < text.index(save), name
 
 
 def test_oci_attestations_skip_unresolvable_storage_records() -> None:
-    publishers = sorted((ROOT / ".github/workflows").glob("publish*.yml"))
-    assert publishers
-    for workflow in publishers:
-        text = workflow.read_text(encoding="utf-8")
-        blocks = _blocks(text, "uses: actions/attest@") + _blocks(
+    for name, text in _publishers():
+        blocks = _step_blocks(text, "uses: actions/attest@") + _step_blocks(
             text, "uses: actions/attest-build-provenance@"
         )
-        assert blocks
+        assert blocks, name
+        pushing = 0
         for block in blocks:
-            if "push-to-registry: true" in block:
-                assert "create-storage-record: false" in block, workflow.name
+            inputs = _inputs(block)
+            if inputs.get("push-to-registry") == "true":
+                pushing += 1
+                assert inputs.get("create-storage-record") == "false", name
+        assert pushing > 0, name
