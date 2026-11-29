@@ -363,6 +363,11 @@ A human maintainer creates an unsigned `vX.Y.Z` tag on main after the
 version PR merges. The tag must match the version files. Release reruns
 refuse to change an existing GitHub Release, including a draft.
 
+Set up the `production` environment with at least one required reviewer,
+administrator bypass disabled, and exactly one deployment policy: tag
+`v*` (no branch policies). Wait for the main publisher to pass the image
+gates and attest the pair before creating the tag.
+
 The publisher builds the tools image and the server from that exact tools
 digest. After their gates pass, the publisher attests the pairing against
 the final server digest. A run with `skip_tools` never attests a release
@@ -1839,11 +1844,9 @@ Configure the following in repository Settings rather than in workflows:
   applies only to pull requests; bots have no bypass.
 - The Dependency graph must stay enabled for `dependency-review.yml` to
   evaluate pull requests.
-- `release.yml` is dispatch-only; run it once with `dry_run=true` before
-  the first real release to rehearse bump, verify, and install-smoke
-  without creating a GitHub release. `publish-circuit-images.yml` likewise
-  accepts a `dry_run=true` dispatch that rehearses the pipeline without
-  pushing or locking images.
+- `release.yml` runs only on a human-created stable tag. To rehearse the
+  image gates without publishing, dispatch `publish-circuit-images.yml`
+  with `dry_run=true`; this does not create a release candidate.
 
 
 - 2026-11-21: Dependency sweep. sdk/tools `==1.62.0` -> `==1.63.1`, uv `==0.13.8`
