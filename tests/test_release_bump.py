@@ -27,10 +27,13 @@ BUMP_BRANCH = "bot/release-bump-v0.1.1-4242"
 
 SKILLS = [
     "circuit-brief",
+    "circuit-brief-rules",
     "circuit-firmware",
     "circuit-konnect",
     "circuit-libraries",
+    "circuit-library-authoring",
     "circuit-library-guard",
+    "circuit-out-rules",
     "circuit-verification",
     "circuit-workflow",
 ]
@@ -46,6 +49,11 @@ def _make_repo(tmp_path: Path, version: str = "0.1.0") -> Path:
     (root / "pyproject.toml").write_text(
         f'[project]\nname = "circuit-agent"\nversion = "{version}"\n\n'
         '[tool.ruff]\ntarget-version = "py312"\n',
+        encoding="utf-8",
+    )
+    (root / "src/circuit").mkdir(parents=True)
+    (root / "src/circuit/__init__.py").write_text(
+        f'__version__ = "{version}"\n',
         encoding="utf-8",
     )
     for skill in SKILLS:
