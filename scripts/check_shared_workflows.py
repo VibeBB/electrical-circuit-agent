@@ -13,7 +13,7 @@ EXPECTED: dict[str, str] = {
         "3900021262a5d1983f621a2fa68c85a40b8d2a3a1720c6f9bb3b2071045dc5cf"
     ),
     ".github/workflows/main-ci-failure-issue.yml#jobs": (
-        "3ff46930fb522e96a7a4241f75d4bc4d706e5b7d9ce463d07a76dab8bd959a2a"
+        "64f9d37826936219192f4ec8c1cbcd8f07013155c0edbb6502b94cc60d976030"
     ),
     ".github/workflows/dependency-review.yml": (
         "81448df17866313f39b0cc55fcf764d8e347720f3232b9eb55a2b6ebc56ca08b"

@@ -1,7 +1,7 @@
 name: Main CI failure issue
 
 on:
-  # zizmor: ignore[dangerous-triggers] files a tracking Issue on completed main runs; no code is checked out
+  # zizmor: ignore[dangerous-triggers] files tracking Issues; no code is checked out
   workflow_run:
     workflows:
       - "CI"
@@ -18,7 +18,6 @@ on:
       - "Workflow lint"
       - "CodeQL"
     types: [completed]
-    branches: [main]
   # Reconcile failure issues when a successful run did not emit a workflow_run event.
   schedule:
     - cron: "53 */6 * * *"
@@ -33,7 +32,15 @@ concurrency:
 
 jobs:
   report:
-    if: github.event_name == 'workflow_run'
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.event != 'pull_request_target' &&
+      (github.event.workflow_run.head_branch == 'main' ||
+       (github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch, 'v') &&
+        github.event.workflow_run.name == 'Release'))
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -53,6 +60,9 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          RUN_PATH: ${{ github.event.workflow_run.path }}
+          HEAD_REF: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           gh_retry() {
@@ -65,13 +75,28 @@ jobs:
             done
             return 1
           }
-          gh label create ci-main-failure --repo "$GITHUB_REPOSITORY" --color B60205 \
-            --description "a main-branch workflow is failing" --force || true
+          label=ci-main-failure
           title="main CI failure: $WORKFLOW_NAME"
+          summary="A main-branch workflow failed."
+          if [ "$HEAD_REF" != main ]; then
+            [ "${RUN_PATH%%@*}" = .github/workflows/release.yml ] || exit 0
+            # workflow_run supplies a short name, not a fully qualified ref.
+            ref=$(jq -nr --arg ref "$HEAD_REF" '$ref | @uri')
+            heads=$(gh_retry gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$ref")
+            if jq -e --arg ref "refs/heads/$HEAD_REF" 'any(.[]; .ref == $ref)' <<< "$heads" >/dev/null; then
+              exit 0
+            fi
+            tag_sha=$(gh_retry gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Ftags%2F$ref" --jq .sha)
+            [ "$tag_sha" = "$HEAD_SHA" ] || exit 0
+            label=ci-release-failure
+            title="Release failure: $HEAD_REF"
+            summary="A tag-triggered Release workflow failed."
+          fi
           issue_for() {
-            gh_retry gh issue list --repo "$GITHUB_REPOSITORY" --state open --label ci-main-failure \
-              --limit 100 --json number,title \
-              --jq "[.[] | select(.title == \"$1\")] | .[0].number // empty"
+            local issues
+            issues=$(gh_retry gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+              --label "$label" --limit 100 --json number,title)
+            jq -r --arg title "$1" '[.[] | select(.title == $title)] | .[0].number // empty' <<< "$issues"
           }
           if [ "$CONCLUSION" = success ]; then
             issue=$(issue_for "$title")
@@ -79,10 +104,12 @@ jobs:
               gh_retry gh issue close "$issue" --repo "$GITHUB_REPOSITORY" \
                 --comment "Back to green: $RUN_URL"
             fi
-            issue=$(issue_for "main CI failure report")
-            if [ -n "$issue" ]; then
-              gh_retry gh issue close "$issue" --repo "$GITHUB_REPOSITORY" \
-                --comment "Back to green: $RUN_URL"
+            if [ "$label" = ci-main-failure ]; then
+              issue=$(issue_for "main CI failure report")
+              if [ -n "$issue" ]; then
+                gh_retry gh issue close "$issue" --repo "$GITHUB_REPOSITORY" \
+                  --comment "Back to green: $RUN_URL"
+              fi
             fi
             exit 0
           fi
@@ -91,12 +118,14 @@ jobs:
           fi
           jobs=$(gh_retry gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json jobs \
             --jq '[.jobs[] | select(.conclusion=="failure") | .name] | join(", ")')
-          body=$(printf '%s\n\n- workflow: %s\n- run: %s\n- failed jobs: %s\n' "A main-branch workflow failed." "$WORKFLOW_NAME" "$RUN_URL" "${jobs:-unknown}")
+          gh label create "$label" --repo "$GITHUB_REPOSITORY" --color B60205 \
+            --description "$summary" --force || true
+          body=$(printf '%s\n\n- workflow: %s\n- run: %s\n- failed jobs: %s\n' "$summary" "$WORKFLOW_NAME" "$RUN_URL" "${jobs:-unknown}")
           issue=$(issue_for "$title")
           if [ -n "$issue" ]; then
             gh_retry gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
           else
-            gh_retry gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label ci-main-failure --body "$body"
+            gh_retry gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label "$label" --body "$body"
           fi
 
   reconcile:
@@ -104,16 +133,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
-      actions: read # reads the latest main run per watched workflow
+      actions: read # reads the latest run for each open tracking issue
       contents: read
-      # Closes failure issues whose workflow's latest main run is green.
+      # Closes failure issues whose latest matching run is green.
       issues: write
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
           disable-telemetry: true
-      - name: Close failure issues whose workflow is green on main
+      - name: Close failure issues whose workflow is green
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -144,3 +173,26 @@ jobs:
                 --comment "Back to green on main: the latest '$workflow' run succeeded."
             fi
           done < "$RUNNER_TEMP/issues.txt"
+          gh_retry gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --label ci-release-failure --limit 100 --json number,title \
+            --jq '.[] | "\(.number)\t\(.title)"' > "$RUNNER_TEMP/tag-issues.txt"
+          while IFS=$'\t' read -r number title; do
+            case "$title" in
+              "Release failure: v"*) tag=${title#Release failure: } ;;
+              *) continue ;;
+            esac
+            ref=$(jq -nr --arg ref "$tag" '$ref | @uri')
+            heads=$(gh_retry gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$ref")
+            if jq -e --arg ref "refs/heads/$tag" 'any(.[]; .ref == $ref)' <<< "$heads" >/dev/null; then
+              continue
+            fi
+            tag_sha=$(gh_retry gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Ftags%2F$ref" --jq .sha || true)
+            [ -n "$tag_sha" ] || continue
+            conclusion=$(gh_retry gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml \
+              --branch "$tag" --event push --commit "$tag_sha" --limit 1 \
+              --json conclusion --jq '.[0].conclusion // empty' || true)
+            if [ "$conclusion" = "success" ]; then
+              gh_retry gh issue close "$number" --repo "$GITHUB_REPOSITORY" \
+                --comment "Back to green on $tag: the latest tag-triggered Release run succeeded."
+            fi
+          done < "$RUNNER_TEMP/tag-issues.txt"
