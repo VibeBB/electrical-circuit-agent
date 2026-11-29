@@ -4,6 +4,9 @@
 - Date: 2026-09-20
 - Related: ADR-0004, ADR-0007
 
+This ADR records the original publishing design. For current release and
+development-lock procedures, see [Operations](../operations.md).
+
 ## Context
 
 The tools image and the OpenHands agent-server image must be distributed with
