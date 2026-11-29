@@ -92,7 +92,6 @@ def test_present_manifest_with_missing_bundle_never_falls_back(
         raise HTTPError(asset, 404, "Not Found", Message(), None)
 
     monkeypatch.setattr(resolver, "_download", download)
-    monkeypatch.setattr(launcher, "circuit_release_image", resolver)
     with pytest.raises(HTTPError):
         resolver.resolve_if_released(plugin)
 
@@ -138,6 +137,7 @@ def test_verified_release_can_be_reused_without_network(
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(resolver, "_download", download)
+    monkeypatch.setattr(launcher, "circuit_release_image", resolver)
     monkeypatch.setattr(subprocess, "check_output", trusted_root)
     monkeypatch.setattr(subprocess, "run", run)
     plugin_root = plugin.parent.parent
