@@ -42,6 +42,33 @@ fi
         encoding="utf-8",
     )
     gh.chmod(0o755)
+    date = bin_dir / "date"
+    date.write_text(
+        """#!/usr/bin/env python3
+import sys
+from datetime import UTC, datetime, timedelta
+
+args = sys.argv[1:]
+now = datetime.now(UTC)
+if args == ["+%G-W%V"]:
+    iso = now.isocalendar()
+    print(f"{iso.year:04d}-W{iso.week:02d}")
+elif len(args) == 4 and args[:2] == ["-u", "-d"]:
+    value, fmt = args[2], args[3]
+    if value == "2 days ago":
+        moment = now - timedelta(days=2)
+    else:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if fmt == "+%s":
+        print(int(moment.timestamp()))
+    else:
+        raise SystemExit(f"unsupported date format: {fmt}")
+else:
+    raise SystemExit(f"unsupported date invocation: {args}")
+""",
+        encoding="utf-8",
+    )
+    date.chmod(0o755)
     summary = tmp_path / "summary"
     env = os.environ.copy()
     env.update(
