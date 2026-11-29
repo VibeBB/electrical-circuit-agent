@@ -45,7 +45,7 @@ Primary sources:
 | Keep the agent-server idle timer fresh during active runs and cover cancellation heartbeat (#7105, #7123) | adopted implicitly | Prevents active plugin sessions from looking idle. |
 | Post full webhook batches off the event publish path (#5972) | adopted implicitly | Server event-delivery correctness; no plugin action. |
 | Accept a `Path` working_dir for remote workspaces (#6674) | adopted implicitly | SDK ergonomics fix; no call-site change required here. |
-| Declare authlib as a dependency (#7140) | adopted | The missing dependency declaration is fixed upstream. SDK 1.64.1 resolves authlib 1.9.5, pillow 13.0.0, virtualenv 21.15.6, and filelock 4.2.11 above the publish-gate fix floors. In circuit/mech publish workflows the SDK re-resolve step is reduced to the still-vulnerable fsspec, pypdf, aiohttp, oauthlib, and dnspython pins; the floor assertion still checks all ten packages. |
+| Declare authlib as a dependency (#7140) | adopted | The missing dependency declaration is fixed upstream. In the upstream SDK 1.64.1 `uv.lock` (not necessarily this repository's resolved application lock), authlib 1.9.5, pillow 13.0.0, virtualenv 21.15.6, and filelock 4.2.11 are already above the publish-gate fix floors. In circuit/mech publish workflows the SDK re-resolve step is therefore reduced to the still-vulnerable fsspec, pypdf, aiohttp, oauthlib, and dnspython pins; the floor assertion still checks all ten packages. |
 | boto3/posthog/filelock dependency churn | adopted implicitly | Transitive fixes arrive through the SDK lock. |
 
 ## Other family-wide components
@@ -64,6 +64,32 @@ Primary sources:
 ## Repo-specific evaluation
 
 the complete 226-commit KiCad compare was reviewed at commit-title level (`dependency-research/kicad-commit-titles.txt` in the working notes). Relevant upstream work includes stable ordering/UUID selection for DRC report items, API/internal schematic netlisting factoring, schematic loader ownership and parity fixes, symbol-library parent/derived-symbol handling, workspace/team-library features, zone-island connectivity fixes, and many GUI/import stability fixes. The repository consumes ERC/DRC only through pinned `kicad-cli` JSON output; none of the upstream GUI, team-library, or internal API features is a plugin input, so no new feature is adopted in this sweep. CERN is one library-content commit (`0cc9c655 Update KiCad libraries`) whose diff is data-only symbol/footprint regeneration and additions across Analog & Interface, Logic, Resistors, Switches, Transistors, and connector footprint libraries; it remains referenced as a pinned submodule rather than copied or imported.
+
+## Python transitive lock review
+
+`uv lock --upgrade` intentionally refreshed compatible transitive packages rather
+than freezing last week's drift. The repository does not import these packages
+directly beyond the dependencies already declared in `pyproject.toml`; the SDK
+and tool chain own their public integration surface. The significant lock moves
+were reviewed as follows:
+
+| Component | From -> to | Decision | Evaluation |
+| --- | --- | --- | --- |
+| httpx | 0.28.1 -> 0.29.0 | adopted through lock | HTTP transport maintenance under the SDK/litellm boundary; no direct call-site or new client feature is used here. |
+| libtmux | 0.62.0 -> 0.70.0 | adopted through lock | Terminal/tmux integration fixes are upstream SDK behavior; VibeBB does not configure tmux directly. |
+| tree-sitter | 0.26.1 -> 0.27.0 | adopted through lock | Parser runtime maintenance for SDK editing/indexing paths; this repository does not add grammars or parser calls. |
+| fastmcp / fastmcp-slim | 4.2.3 -> 4.2.6 | adopted through lock | MCP compatibility patch updates; plugin-load smoke remains the integration gate. |
+| litellm | 1.108.14 -> 1.108.21 | adopted through lock | Patch-line provider/security maintenance; no model profile or router configuration changes. |
+| filelock | 4.2.12 -> 4.3.2 | adopted through lock | Locking behavior fixes; no direct repository use. |
+| posthog | 8.1.0 -> 8.4.0 | adopted through lock where present | Telemetry dependency of the SDK chain; no VibeBB telemetry feature is enabled or configured. |
+| lxml | 6.1.3 -> 6.2.0 | adopted through lock where present | XML parser maintenance; no direct repository use. |
+| boto3 / botocore | 1.44.8 -> 1.44.13 | adopted through lock | AWS client patch updates in the SDK chain; no direct repository use. |
+| pyobjc family | 13.0 -> 13.1 | adopted through lock | macOS-only locked entries updated as a family; they do not execute in the Ubuntu CI/runtime path. |
+| remaining patch/minor drift | various | adopted through lock | Compatible maintenance updates with no new direct imports, feature flags, or behavior-dependent repository code. |
+
+No additional dependency is introduced, and no transitive feature is promoted
+into repository code. If upstream later requires an explicit integration, that
+must be a separate scoped change with its own tests.
 
 ## Non-adoptions and deferrals
 
