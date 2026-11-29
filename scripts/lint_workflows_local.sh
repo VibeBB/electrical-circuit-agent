@@ -24,13 +24,13 @@ fi
 "$tooldir/actionlint" -oneline
 
 # zizmor (same pinned wheel and sha256 as workflow-lint.yml).
-wheel="zizmor-1.32.0-py3-none-manylinux_2_28_x86_64.whl"
+wheel="zizmor-1.33.1-py3-none-manylinux_2_28_x86_64.whl"
 if [ ! -f "$tooldir/$wheel" ]; then
   curl --fail --location --silent --show-error --retry 8 --retry-delay 20 \
     --retry-max-time 600 --retry-all-errors \
     --output "$tooldir/$wheel" \
-    "https://files.pythonhosted.org/packages/6f/b2/45f4fcb6f428e774750709ecf5320ba6d96393c03b941d9f37a4586f6924/$wheel"
-  echo "84a6acb975accc13408786a2bd274b572537ca19c933ebbc13e78f3988562071  $tooldir/$wheel" \
+    "https://files.pythonhosted.org/packages/49/bf/89961bcb9034e7c25af39f6e9d65d37eff9314b49034c2e2bb70ae42d818/$wheel"
+  echo "49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151  $tooldir/$wheel" \
     | sha256sum -c -
 fi
 # Online audits (advisory DB lookups, ref resolution) activate when GH_TOKEN

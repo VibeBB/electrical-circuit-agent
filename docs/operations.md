@@ -1897,3 +1897,9 @@ When sweeping dependencies to latest releases:
   33.6.0-jre shaded inside `freerouting-2.5.0.jar`; upstream has no fixed
   release (verified `freerouting/freerouting` latest = v2.5.0), so the
   finding is unfixable-vendored like the existing jackson waivers.
+
+- 2026-11-29: Dependency sweep. sdk/tools `==1.63.1` -> `==1.64.1`, uv `==0.13.9`
+  -> `==0.13.10`, zizmor `1.32.0` -> `1.33.1`, codeql-action v4.39.5,
+  anchore/sbom-action v0.24.4 where used. Repo-specific updates: KiCad nightly 202611201144+4f26951493 -> 202611281141+54914b100d; footprints 202611021521+a0dcd398e -> 202611280822+359d578ab; symbols 202611200121+2f6414dda -> 202611250806+eaf473e70; CERN libraries f793f03a -> 0cc9c655.
+  Full changelog review:
+  [SDK v1.64.1 feature evaluation](research/sdk-v1.64.1-feature-evaluation.md).
