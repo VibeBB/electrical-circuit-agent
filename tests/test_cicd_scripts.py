@@ -93,7 +93,7 @@ def test_publish_workflow_tracks_itself_and_provenance() -> None:
     assert ".github/workflows/publish-circuit-images.yml" in publisher
     assert "actions/attest-build-provenance@" in publisher
     assert "@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2" in publisher
-    assert '--attestation "$ATTESTATION_URL"' in publisher
+    assert "https://vibebb.org/attestations/image-pair/v1" in publisher
     assert 'lock.get("circuit_tools")' in locked_check
     assert 'entry.get("image") != "ghcr.io/vibebb/circuit-tools"' in locked_check
     assert "digest is None and tag is None" in locked_check

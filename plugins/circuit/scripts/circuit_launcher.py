@@ -51,7 +51,15 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
+
+if TYPE_CHECKING:
+    from plugins.circuit.scripts import circuit_release_image
+else:
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import circuit_release_image
 
 _MODULES = {
     "mcp_server": "circuit.mcp_server",
@@ -90,6 +98,7 @@ class ImagePin(TypedDict):
     image: str | None
     digest: str | None
     attestation: str | None
+    release_verified: NotRequired[bool]
 
 
 _MODULE_NAME = re.compile(r"^[a-z_]+$")
@@ -204,6 +213,27 @@ def _lock_entry_ref(lock_path: Path, key: str | None) -> ImagePin | None:
 
 
 def _image_from_lock(plugin_root: Path) -> ImagePin | None:
+    plugin_json = plugin_root / ".plugin" / "plugin.json"
+    repo = plugin_root.parents[1]
+    development = (repo / ".git").exists() and (repo / "docker/circuit-tools.Dockerfile").is_file()
+    if plugin_json.is_file():
+        try:
+            release = (
+                circuit_release_image.resolve_checkout(plugin_json, repo)
+                if development
+                else circuit_release_image.resolve_if_released(plugin_json)
+            )
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise RuntimeError(f"cannot verify release image pair: {exc}") from exc
+        if release is not None:
+            package, _, digest = release.tools.partition("@")
+            return {
+                "ref": release.tools,
+                "image": package,
+                "digest": digest,
+                "attestation": None,
+                "release_verified": True,
+            }
     pin = _lock_entry_ref(plugin_root / "tools-image.json", None)
     if pin:
         return pin
@@ -270,6 +300,8 @@ def _run_timed(
 
 
 def _verify_attestation(pin: ImagePin, *, override: bool) -> None:
+    if pin.get("release_verified"):
+        return
     mode = _attestation_mode()
     if mode == "off":
         return

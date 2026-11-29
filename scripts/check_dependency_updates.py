@@ -54,7 +54,7 @@ ListRemoteTagCommits = Callable[[str], dict[str, str]]
 # Repo-specific targets: the only block that differs between sibling repos.
 # ---------------------------------------------------------------------------
 
-_DOCKERFILES = ["circuit-tools.Dockerfile"]
+_DOCKERFILES = ["circuit-tools.Dockerfile", "circuit-server-strip.Dockerfile"]
 
 KICAD_PPA_URL = (
     "https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/ubuntu/"

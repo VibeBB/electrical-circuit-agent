@@ -6,6 +6,9 @@ on:
     paths:
       - "docker/**"
       - ".dockerignore"
+      - ".trivyignore"
+      - "fixtures/smoke-board/**"
+      - "scripts/trivy_report_utils.py"
       - "src/**"
       - "plugins/circuit/**"
       - "libraries/**"
@@ -14,16 +17,12 @@ on:
       - "scripts/measure_image_tools.py"
       - "scripts/print_locked_image.py"
       - "scripts/pull_locked_image.py"
-      - "scripts/update_image_digest_lock.py"
       - "scripts/smoke_*"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/publish-circuit-images.yml"
-      - "scripts/publish_image_pin_pr.sh"
       - "scripts/package_level_sbom.py"
       - "!docker/image-digests.json"
-      # The plugin pin is written by this workflow itself; exclude it so a
-      # merged pin PR does not trigger another publish.
       - "!plugins/circuit/skills/circuit-workflow/tools-image.json"
       - "!docker/README.md"
   pull_request:
@@ -32,6 +31,9 @@ on:
     paths:
       - "docker/**"
       - ".dockerignore"
+      - ".trivyignore"
+      - "fixtures/smoke-board/**"
+      - "scripts/trivy_report_utils.py"
       - "src/**"
       - "plugins/circuit/**"
       - "libraries/**"
@@ -40,16 +42,12 @@ on:
       - "scripts/measure_image_tools.py"
       - "scripts/print_locked_image.py"
       - "scripts/pull_locked_image.py"
-      - "scripts/update_image_digest_lock.py"
       - "scripts/smoke_*"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/publish-circuit-images.yml"
-      - "scripts/publish_image_pin_pr.sh"
       - "scripts/package_level_sbom.py"
       - "!docker/image-digests.json"
-      # The plugin pin is written by this workflow itself; exclude it so a
-      # merged pin PR does not trigger another publish.
       - "!plugins/circuit/skills/circuit-workflow/tools-image.json"
       - "!docker/README.md"
   workflow_dispatch:
@@ -60,7 +58,7 @@ on:
         default: false
         type: boolean
       dry_run:
-        description: "Rehearse the pipeline: build locally and run the scan/SBOM gates without pushing tags, promoting :latest, attesting, uploading SARIF, or opening the digest-lock PR"
+        description: "Rehearse the build and gates locally without publishing images or attestations"
         required: false
         default: false
         type: boolean
@@ -77,10 +75,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     permissions:
-      actions: write # approve gated runs and dispatch ci/lock checks on branches and main
-      contents: write # push the digest-lock branch
+      contents: read
       packages: write # push images to GHCR
-      pull-requests: write # open, close, and merge digest-lock PRs
       id-token: write # OIDC for build-provenance attestation
       attestations: write # stores the attestation
       artifact-metadata: write # creates the attestation storage record
@@ -93,7 +89,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-          persist-credentials: true
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.14"
@@ -164,7 +160,6 @@ jobs:
           build-args: |
             IMAGE_REVISION=${{ github.sha }}
             CERN_COMMIT=${{ steps.source.outputs.cern_commit }}
-          # Push only the immutable sha tag: :latest is promoted after the
           # Trivy gate passes so a failing image never serves it. Dry runs
           # load the image into the local daemon for the scans instead of
           # pushing.
@@ -174,9 +169,9 @@ jobs:
             ghcr.io/${{ env.IMAGE_OWNER }}/circuit-tools:${{ github.sha }}-tools
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
-      # Attestation only needs the pushed digest: run it as a background
-      # step overlapping every post-build leg and join it before the
-      # digest-lock update that reads its attestation-url output.
+
+
+
       - name: Attest tools image provenance
         id: attest
         if: inputs.skip_tools != true && (inputs.dry_run != true && github.event_name != 'pull_request')
@@ -235,16 +230,6 @@ jobs:
           format: sarif
           output: trivy-circuit-tools.sarif
           limit-severities-for-sarif: true
-      - name: Promote tools :latest
-        if: inputs.skip_tools != true && (inputs.dry_run != true && github.event_name != 'pull_request')
-        env:
-          TOOLS_DIGEST: ${{ steps.tools.outputs.digest }}
-        run: |
-          # imagetools copies the pushed manifest server-side — no re-push,
-          # so attestations and the SBOM keep referencing the same digest.
-          docker buildx imagetools create \
-            --tag "ghcr.io/${IMAGE_OWNER}/circuit-tools:latest" \
-            "ghcr.io/${IMAGE_OWNER}/circuit-tools@${TOOLS_DIGEST}"
       - name: Scan tools image (Trivy JSON)
         # Runs even when the SARIF gate failed so the diagnostic report and
         # the blocking-CVE summary still have data; guarded on the build
@@ -381,7 +366,7 @@ jobs:
           if sbom.get("spdxVersion") != "SPDX-2.3":
               raise SystemExit("tools SBOM must use SPDX-2.3")
           PY
-      # Attestation writes the attestation-url consumed by the digest-lock
+
       # update; run it as a background leg overlapping the server build
       # and join it with the other attestations before the lock update.
       - name: Attest tools SBOM
@@ -429,7 +414,9 @@ jobs:
             grep -q 'name = "litellm", specifier = ">=1.104,<1.109"' "$RUNNER_TEMP/sdk/pyproject.toml"
           fi
           sed -i 's/litellm = "2026-07-20T00:00:00Z", //' "$RUNNER_TEMP/sdk/pyproject.toml"
-          grep -q 'litellm = "2026-07-20T00:00:00Z"' "$RUNNER_TEMP/sdk/pyproject.toml" && exit 1 || true
+          if grep -q 'litellm = "2026-07-20T00:00:00Z"' "$RUNNER_TEMP/sdk/pyproject.toml"; then
+            exit 1
+          fi
           # litellm caps filelock<4.0; add an override so the lock can take
           # the fixed 4.x line (mirrors the repos' own pyproject overrides).
           if grep -q 'override-dependencies' "$RUNNER_TEMP/sdk/pyproject.toml"; then
@@ -481,9 +468,9 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Build and publish server
+        id: build_server
         env:
           SDK_SHA: ${{ github.sha }}
-          CUSTOM_TAGS: latest
           # Arm the upstream registry cache export: without it the
           # cache-from buildcache-*-main ref 404s on every publish and each
           # server build runs cold.
@@ -509,6 +496,7 @@ jobs:
             --target source --platforms linux/amd64 "$publish_flag" --sdk-project-root "$RUNNER_TEMP/sdk"
       - name: Strip pip payload from server image
         env:
+          BUILD_TAGS_CSV: ${{ steps.build_server.outputs.tags_csv }}
           DRY_RUN: ${{ (inputs.dry_run == true || github.event_name == 'pull_request') }}
         run: |
           set -euo pipefail
@@ -519,9 +507,17 @@ jobs:
           if [ "$DRY_RUN" = true ]; then
             publish_flag="--load"
           fi
+          server_repo="ghcr.io/${IMAGE_OWNER}/circuit-server"
+          sdk_ref="$BUILD_TAGS_CSV"
+          [[ "$sdk_ref" == "$server_repo:"* && "$sdk_ref" != *,* ]] || exit 1
+          if [ "$DRY_RUN" != true ]; then
+            sdk_digest=$(docker buildx imagetools inspect "$sdk_ref" --format '{{.Manifest.Digest}}')
+            [[ "$sdk_digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+            sdk_ref="$server_repo@$sdk_digest"
+          fi
           docker buildx build \
-            --build-arg "BASE_IMAGE=ghcr.io/${IMAGE_OWNER}/circuit-server:${SOURCE_SHA}-latest-source" \
-            --tag "ghcr.io/${IMAGE_OWNER}/circuit-server:${SOURCE_SHA}-latest-source" \
+            --build-arg "BASE_IMAGE=$sdk_ref" \
+            --tag "$server_repo:${SOURCE_SHA}-server-build" \
             --platform linux/amd64 "$publish_flag" --provenance=false \
             -f docker/circuit-server-strip.Dockerfile .
       - name: Resolve server digest
@@ -529,11 +525,11 @@ jobs:
           DRY_RUN: ${{ (inputs.dry_run == true || github.event_name == 'pull_request') }}
         run: |
           set -euo pipefail
-          SERVER_TAG="${SOURCE_SHA}-latest-source"
+          SERVER_TAG="${SOURCE_SHA}-server-build"
           if [ "$DRY_RUN" = true ]; then
             # The image exists only in the local daemon: the image ID stands
             # in for the manifest digest — the digest-bound steps
-            # (promote/attest/digest lock) are skipped in a dry run.
+            # (attestation) are skipped in a dry run.
             SERVER_DIGEST=$(docker image inspect --format '{{.Id}}' \
               "ghcr.io/${IMAGE_OWNER}/circuit-server:${SERVER_TAG}")
             SERVER_REF="ghcr.io/${IMAGE_OWNER}/circuit-server:${SERVER_TAG}"
@@ -561,12 +557,6 @@ jobs:
           format: sarif
           output: trivy-circuit-server.sarif
           limit-severities-for-sarif: true
-      - name: Promote server :latest
-        if: (inputs.dry_run != true && github.event_name != 'pull_request')
-        run: |
-          docker buildx imagetools create \
-            --tag "ghcr.io/${IMAGE_OWNER}/circuit-server:latest" \
-            "ghcr.io/${IMAGE_OWNER}/circuit-server@${SERVER_DIGEST}"
       - name: Scan server image (Trivy JSON)
         # Runs even when the SARIF gate failed so the diagnostic report and
         # the blocking-CVE summary still have data; guarded on the resolved
@@ -681,6 +671,39 @@ jobs:
           path: ${{ runner.temp }}/circuit-server.full.spdx.json
           retention-days: 90
           if-no-files-found: error
+      - name: Wait for image attestations
+        wait: [attest, attest_sbom, attest_server, attest_server_sbom]
+      - name: Tag the gated server candidate by source commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.skip_tools != true
+        run: |
+          server="ghcr.io/${IMAGE_OWNER}/circuit-server"
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$server:${SOURCE_SHA}-server" "$SERVER_REF"
+          test "$(docker buildx imagetools inspect "$server:${SOURCE_SHA}-server" \
+            --format '{{.Manifest.Digest}}')" = "$SERVER_DIGEST"
+      - name: Write gated image pair predicate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.skip_tools != true
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["RUNNER_TEMP"]) / "circuit-image-pair.json"
+          path.write_text(
+              json.dumps({"tools": os.environ["TOOLS_REF"], "source": os.environ["SOURCE_SHA"]}),
+              encoding="utf-8",
+          )
+          PY
+      - name: Attest gated server with the exact tools base
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.skip_tools != true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/vibebb/circuit-server
+          subject-digest: ${{ env.SERVER_DIGEST }}
+          predicate-type: https://vibebb.org/attestations/image-pair/v1
+          predicate-path: ${{ runner.temp }}/circuit-image-pair.json
+          push-to-registry: true
       - name: Record published image summary
         env:
           SKIP_TOOLS: ${{ inputs.skip_tools }}
@@ -699,105 +722,8 @@ jobs:
             echo "- **server tag**: \`$SERVER_TAG\`"
             echo "- **workflow run**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           } >> "$GITHUB_STEP_SUMMARY"
-      # Join every background attestation leg before the lock update
-      # reads their attestation-url outputs (skipped legs pass instantly).
-      - name: Wait for attestations
-        wait: [attest, attest_sbom, attest_server, attest_server_sbom]
-      - name: Update digest lock and merge PR
-        if: (inputs.dry_run != true && github.event_name != 'pull_request')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SKIP_TOOLS: ${{ inputs.skip_tools }}
-          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
-          SBOM_ATTESTATION_URL: ${{ steps.attest_sbom.outputs.attestation-url }}
-          SERVER_ATTESTATION_URL: ${{ steps.attest_server.outputs.attestation-url }}
-          SERVER_SBOM_ATTESTATION_URL: ${{ steps.attest_server_sbom.outputs.attestation-url }}
-        run: |
-          set -euo pipefail
-          retry() {
-            # Transient GitHub API/server errors (HTTP 5xx, TLS resets,
-            # truncated responses) should not hard-fail a multi-minute
-            # publish: retry gh/git calls with backoff before giving up.
-            local attempt
-            for attempt in 1 2 3 4 5; do
-              "$@" && return 0
-              sleep $((attempt * 10))
-            done
-            return 1
-          }
-          published_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          workflow_run="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          # The lock branch starts from the current main tip, not from the published
-          # source commit, so the PR stays mergeable when main moved during the build.
-          git fetch -q origin main
-          base_sha=$(git rev-parse origin/main)
-          branch="bot/update-image-digests-${SERVER_DIGEST#sha256:}"
-          branch="${branch:0:70}"
-          git switch -q -c "$branch" "$base_sha"
-          git submodule update -q --init --recursive
-          if [ "${SKIP_TOOLS:-false}" != true ]; then
-            uv run python scripts/update_image_digest_lock.py --lock docker/image-digests.json \
-              --entry circuit_tools --image "ghcr.io/${IMAGE_OWNER}/circuit-tools" \
-              --tag "$TOOLS_TAG" --digest "$TOOLS_DIGEST" --published-at "$published_at" \
-              --attestation "$ATTESTATION_URL" \
-              --sbom-attestation "$SBOM_ATTESTATION_URL" \
-              --workflow-run "$workflow_run" --dockerfile docker/circuit-tools.Dockerfile \
-              --tools-json "$RUNNER_TEMP/circuit-tools.json"
-          fi
-          uv run python scripts/update_image_digest_lock.py --lock docker/image-digests.json \
-            --entry circuit_server --image "ghcr.io/${IMAGE_OWNER}/circuit-server" \
-            --tag "$SERVER_TAG" --digest "$SERVER_DIGEST" --published-at "$published_at" \
-            --attestation "$SERVER_ATTESTATION_URL" \
-            --sbom-attestation "$SERVER_SBOM_ATTESTATION_URL" \
-            --workflow-run "$workflow_run" --dockerfile "sdk:openhands-agent-server/v${SDK_VERSION}" \
-            --tools-json "$RUNNER_TEMP/circuit-server.json"
-          # Ship the same pin inside the plugin so an installed plugin can
-          # resolve the tools image without the extension cache (the
-          # launcher reads <plugin>/skills/*/tools-image.json first).
-          python3 - <<'PY'
-          import json
 
-          entry = json.load(open("docker/image-digests.json"))["circuit_tools"]
-          pin = "plugins/circuit/skills/circuit-workflow/tools-image.json"
-          with open(pin, "w", encoding="utf-8") as out:
-              json.dump(entry, out, indent=2)
-              out.write("\n")
-          PY
-          # status --porcelain (not diff --quiet) also catches an untracked
-          # lock file, matching the other agent publish workflows.
-          if [ -z "$(git status --porcelain -- docker/image-digests.json plugins/circuit/skills/circuit-workflow/tools-image.json)" ]; then
-            echo "Image digest lock is unchanged; no pull request is needed."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docker/image-digests.json plugins/circuit/skills/circuit-workflow/tools-image.json
-          git commit -m "Update circuit image digest lock"
-          retry git push --set-upstream origin "$branch"
-          if [ "${SKIP_TOOLS:-false}" = true ]; then
-            tools_line="tools: locked image (not rebuilt)"
-          else
-            tools_line="tools: ${TOOLS_REF}"
-          fi
-          body=$(printf '%s\n' \
-            "The publish workflow updated the circuit image digest lock." \
-            "" \
-            "$tools_line" \
-            "server: ghcr.io/${IMAGE_OWNER}/circuit-server@${SERVER_DIGEST}" \
-            "workflow run: ${workflow_run}")
-          # A stale bot PR from an earlier publish is superseded by this
-          # run's digest: close it and delete its branch so it cannot
-          # linger for manual review.
-          for old_pr in $(retry gh pr list --repo "$GITHUB_REPOSITORY" --state open \
-            --json number,headRefName --jq '.[] | select(.headRefName | startswith("bot/update")) | .number' || true); do
-            retry gh pr close "$old_pr" --repo "$GITHUB_REPOSITORY" \
-              --comment "Superseded by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-              --delete-branch || true
-          done
-          pr_url=$(retry gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-            --title "Update circuit image digest lock" --body "$body")
-          echo "pin PR: $pr_url" >> "$GITHUB_STEP_SUMMARY"
-          bash scripts/publish_image_pin_pr.sh "$pr_url" "$branch" "${base_sha:-}" "ci.yml locked-image-check.yml workflow-lint.yml"
+
       - name: Report dry run
         if: (inputs.dry_run == true || github.event_name == 'pull_request')
         run: |
@@ -811,11 +737,9 @@ jobs:
             echo "tools smoke test."
             echo
             echo "Skipped (irreversible):"
-            echo "- pushing the immutable \`<sha>-tools\` and \`<sha>-latest-source\` tags"
-            echo "- promoting \`:latest\` on circuit-tools and circuit-server"
+            echo "- pushing the tools and server images"
             echo "- build-provenance and SBOM attestations"
             echo "- Trivy SARIF uploads to code scanning"
-            echo "- the digest-lock PR and its post-merge dispatches"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Render publish phase timings
         # Runs on failure too — the step list up to the failing step is

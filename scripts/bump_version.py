@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 
-SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+SEMVER_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 
 VERSION_FILES = [
     "plugins/circuit/.plugin/plugin.json",
@@ -68,6 +68,10 @@ def _check_consistent(versions: dict[str, str]) -> str:
     if not SEMVER_RE.match(current):
         raise BumpError(f"current version '{current}' is not X.Y.Z")
     return current
+
+
+def current_version(root: Path) -> str:
+    return _check_consistent(_read_versions(root))
 
 
 def _bumped(current: str, kind: str) -> str:
@@ -126,10 +130,10 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join([*VERSION_FILES, UV_LOCK]))
         return 0
     try:
-        current = _check_consistent(_read_versions(root))
+        current = current_version(root)
         if args.set_version:
             new = args.set_version.lstrip("v")
-            if not SEMVER_RE.match(new):
+            if not SEMVER_RE.fullmatch(new):
                 raise BumpError(f"--set '{new}' is not X.Y.Z")
             if not _gt(new, current):
                 raise BumpError(f"--set '{new}' must be greater than current '{current}'")

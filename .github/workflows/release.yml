@@ -1,88 +1,57 @@
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: "Version bump kind"
-        required: false
-        default: patch
-        type: choice
-        options: [patch, minor, major]
-      version:
-        description: "Explicit X.Y.Z override; leave empty to bump"
-        required: false
-        type: string
-      dry_run:
-        description: "Rehearse the flow without pushing, merging, tagging, or releasing"
-        required: false
-        default: false
-        type: boolean
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  bump-version:
+  validate:
     runs-on: ubuntu-26.04
-    # Covers the slow path: direct-push rejection → bump PR + dispatched
-    # checks + merge wait. The dispatched ci.yml runs this repo's full e2e
-    # matrix (~40 min observed), which exceeds a 45-minute budget once the
-    # merge wait is added — the v1.0.0 run was cancelled at the cap with its
-    # bump PR left open. 120 matches the dashboard release.
-    timeout-minutes: 120
-    # No actions/cache usage: forbid restore and save entirely.
-    cache-mode: none
+    timeout-minutes: 15
     permissions:
-      actions: write # approve gated pull_request runs and dispatch ci.yml checks
-      contents: write # push the version bump to main or a bot branch
-      pull-requests: write # open and merge the version-bump PR fallback
+      actions: read
+      attestations: read
+      contents: read
     outputs:
-      version: ${{ steps.bump.outputs.version }}
-      tag: ${{ steps.bump.outputs.tag }}
-      sha: ${{ steps.bump.outputs.sha }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+      source: ${{ steps.release.outputs.source }}
+      tools: ${{ steps.release.outputs.tools }}
+      server: ${{ steps.release.outputs.server }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
           disable-telemetry: true
-      - name: Require main
-        env:
-          REF: ${{ github.ref }}
-        run: |
-          test "$REF" = "refs/heads/main"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          persist-credentials: true
-      - name: Bump version files
-        id: bump
+          persist-credentials: false
+      - name: Validate tag, production policy, and gated candidate
+        id: release
         env:
-          BUMP: ${{ inputs.bump }}
-          SET_VERSION: ${{ inputs.version }}
-          DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/release_bump.sh
+        run: bash scripts/validate_release.sh
 
   verify:
-    needs: bump-version
-    # The caller's permissions cap the called workflow's token; ci.yml's
-    # docker jobs request packages:write for the shared registry buildcache,
-    # so the grant must cover it or the expanded graph fails dispatch-time
-    # validation with a startup_failure.
+    needs: validate
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] same-repo reuse
     with:
-      ref: ${{ needs.bump-version.outputs.sha }}
+      ref: ${{ needs.validate.outputs.sha }}
 
   install-smoke:
-    needs: bump-version
+    needs: validate
+    permissions:
+      contents: read
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -92,31 +61,29 @@ jobs:
           disable-telemetry: true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.bump-version.outputs.sha }}
+          ref: ${{ needs.validate.outputs.sha }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.14"
+          cache-suffix: install-smoke
       - name: Sync dependencies
         run: uv sync --locked
       - name: Smoke-test remote install
         env:
-          REF: ${{ needs.bump-version.outputs.sha }}
+          REF: ${{ github.ref_name }}
         run: >
           uv run python scripts/smoke_install_plugin.py
           --repo VibeBB/electrical-circuit-agent --ref "$REF" --repo-path plugins/circuit
 
-  release:
-    needs: [bump-version, verify, install-smoke]
+  build:
+    needs: [validate, verify, install-smoke]
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    # No actions/cache usage: forbid restore and save entirely.
-    cache-mode: none
+    timeout-minutes: 60
     permissions:
-      contents: write # create the release tag and GitHub release
+      contents: read
     env:
-      VERSION: ${{ needs.bump-version.outputs.version }}
-      SHA: ${{ needs.bump-version.outputs.sha }}
+      VERSION: ${{ needs.validate.outputs.version }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
@@ -124,29 +91,143 @@ jobs:
           disable-telemetry: true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.bump-version.outputs.sha }}
+          ref: ${{ needs.validate.outputs.sha }}
           persist-credentials: false
-      - name: Build release zip
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+          cache-suffix: release
+      - name: Sync dependencies
+        run: uv sync --locked
+      - name: Build release ZIP
         run: |
           mkdir -p dist
           (cd plugins && zip -r "../dist/circuit-plugin-v${VERSION}.zip" circuit)
-      - name: Create release and tag
-        if: inputs.dry_run != true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: circuit-release-${{ github.run_id }}
+          path: dist/*.zip
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [validate, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      actions: read
+      artifact-metadata: write
+      attestations: write
+      contents: write
+      id-token: write
+      packages: write
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+          disable-telemetry: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: circuit-release-${{ github.run_id }}
+          path: dist
+          digest-mismatch: error
+      - name: Write the versioned image pair manifest
+        env:
+          TOOLS: ${{ needs.validate.outputs.tools }}
+          SERVER: ${{ needs.validate.outputs.server }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+        run: python3 -m scripts.validate_release_candidate --write-manifest dist/circuit-image-pair.json
+      - name: Attest versioned image metadata
+        id: image_provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/circuit-image-pair.json
+      - name: Attest release ZIPs
+        id: zip_provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      - name: Verify the exact metadata and bundle before publication
         env:
           GH_TOKEN: ${{ github.token }}
+          TOOLS: ${{ needs.validate.outputs.tools }}
+          SERVER: ${{ needs.validate.outputs.server }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+          IMAGE_BUNDLE: ${{ steps.image_provenance.outputs.bundle-path }}
+          ZIP_BUNDLE: ${{ steps.zip_provenance.outputs.bundle-path }}
+        run: |
+          cp "$IMAGE_BUNDLE" dist/circuit-image-pair.bundle.jsonl
+          cp "$ZIP_BUNDLE" dist/circuit-zips.bundle.jsonl
+          for zip in dist/*.zip; do
+            gh attestation verify "$zip" --bundle "dist/circuit-zips.bundle.jsonl" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$RELEASE_SHA" \
+              --signer-digest "$RELEASE_SHA" --deny-self-hosted-runners
+          done
+          PYTHONPATH=plugins/circuit/scripts python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          from circuit_release_image import verify_local
+
+          metadata = verify_local(
+              Path("plugins/circuit/.plugin/plugin.json"),
+              Path("dist/circuit-image-pair.json"),
+              Path("dist/circuit-image-pair.bundle.jsonl"),
+          )
+          if (metadata.tools, metadata.server, metadata.commit) != (
+              os.environ["TOOLS"], os.environ["SERVER"], os.environ["RELEASE_SHA"]
+          ):
+              raise SystemExit("local image metadata does not match the exact release candidate")
+          PY
+      - name: Recheck production policy and the exact gated candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SOURCE: ${{ needs.validate.outputs.source }}
+          TOOLS: ${{ needs.validate.outputs.tools }}
+          SERVER: ${{ needs.validate.outputs.server }}
+        run: bash scripts/validate_release.sh --publish-check
+      - name: Publish verified version tags and the signed pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOLS: ${{ needs.validate.outputs.tools }}
+          SERVER: ${{ needs.validate.outputs.server }}
         run: |
           set -euo pipefail
-          retry() {
-            local attempt
-            for attempt in 1 2 3 4 5; do
-              "$@" && return 0
-              sleep $((attempt * 10))
-            done
-            return 1
-          }
-          retry gh release create "v${VERSION}" --target "$SHA" \
-            --title "circuit v${VERSION}" --generate-notes dist/*.zip
-      - name: Report dry run
-        if: inputs.dry_run == true
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in "$TOOLS" "$SERVER"; do
+            digest=${image##*@}
+            package=${image%@*}
+            ref="$package:$GITHUB_REF_NAME"
+            docker buildx imagetools create --prefer-index=false --tag "$ref" "$image"
+            test "$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')" = "$digest"
+          done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "circuit $GITHUB_REF_NAME" dist/*.zip dist/circuit-image-pair.json \
+            dist/circuit-image-pair.bundle.jsonl dist/circuit-zips.bundle.jsonl
+      - name: Verify the published image metadata as an installed plugin
+        env:
+          TOOLS: ${{ needs.validate.outputs.tools }}
+          SERVER: ${{ needs.validate.outputs.server }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
         run: |
-          echo "dry run: release zip built for v${VERSION} at ${SHA}; tag and GitHub release creation were skipped" >> "$GITHUB_STEP_SUMMARY"
+          unset GH_TOKEN GITHUB_TOKEN
+          PYTHONPATH=plugins/circuit/scripts python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          from circuit_release_image import resolve
+
+          metadata = resolve(Path("plugins/circuit/.plugin/plugin.json"))
+          if (metadata.tools, metadata.server, metadata.commit) != (
+              os.environ["TOOLS"], os.environ["SERVER"], os.environ["RELEASE_SHA"]
+          ):
+              raise SystemExit("published image metadata does not match the exact release candidate")
+          PY
