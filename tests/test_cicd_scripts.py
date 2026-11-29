@@ -19,6 +19,7 @@ from scripts.check_dependency_updates import (
     check_git_clones,
     check_git_commit_pins,
     check_github_actions,
+    check_kicad_download_pins,
     check_kicad_ppa,
     check_pypi_lock,
     check_python_versions,
@@ -360,6 +361,60 @@ def test_check_kicad_ppa_compares_docker_args(tmp_path: Path) -> None:
     assert [status.latest for status in statuses] == ["2", "3", "5"]
     assert [status.outdated for status in statuses] == [True, False, True]
     assert all(status.source == "KiCad PPA resolute" for status in statuses)
+
+
+def test_check_kicad_download_pins_validate_url_version_and_hash(tmp_path: Path) -> None:
+    docker = tmp_path / "docker"
+    docker.mkdir()
+    version = "202611281141+54914b100d~190~ubuntu26.04.1"
+    (docker / "circuit-tools.Dockerfile").write_text(
+        f"ARG KICAD_NIGHTLY_VERSION={version}\n"
+        "ARG KICAD_NIGHTLY_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/"
+        f"kicad-nightly_{version}_amd64.deb\n"
+        f"ARG KICAD_NIGHTLY_DEB_SHA256={'a' * 64}\n"
+        "ARG KICAD_NIGHTLY_FOOTPRINTS_VERSION=2\n"
+        "ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/"
+        "kicad-nightly-footprints_2_all.deb\n"
+        f"ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_SHA256={'b' * 64}\n"
+        "ARG KICAD_NIGHTLY_SYMBOLS_VERSION=3\n"
+        "ARG KICAD_NIGHTLY_SYMBOLS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/"
+        "kicad-nightly-symbols_2_all.deb\n"
+        "ARG KICAD_NIGHTLY_SYMBOLS_DEB_SHA256=not-a-hash\n",
+        encoding="utf-8",
+    )
+    statuses = check_kicad_download_pins(tmp_path)
+    assert [status.name for status in statuses] == [
+        "kicad-nightly download pin",
+        "kicad-nightly-footprints download pin",
+        "kicad-nightly-symbols download pin",
+    ]
+    assert [status.outdated for status in statuses] == [False, False, True]
+    assert "kicad-nightly-symbols_3_all.deb" in statuses[2].note
+    assert "SHA-256" in statuses[2].note
+
+
+def test_check_kicad_download_pins_reject_malformed_and_wrong_archive(tmp_path: Path) -> None:
+    docker = tmp_path / "docker"
+    docker.mkdir()
+    version = "1"
+    (docker / "circuit-tools.Dockerfile").write_text(
+        f"ARG KICAD_NIGHTLY_VERSION={version}\n"
+        "ARG KICAD_NIGHTLY_DEB_URL=https://launchpad.net/~other/+archive/ubuntu/kicad-dev-nightly/+files/"
+        f"kicad-nightly_{version}_amd64.deb\n"
+        f"ARG KICAD_NIGHTLY_DEB_SHA256={'a' * 64}\n"
+        "ARG KICAD_NIGHTLY_FOOTPRINTS_VERSION=2\n"
+        "ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_URL=https://[broken/+files/kicad-nightly-footprints_2_all.deb\n"
+        f"ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_SHA256={'b' * 64}\n"
+        "ARG KICAD_NIGHTLY_SYMBOLS_VERSION=3\n"
+        "ARG KICAD_NIGHTLY_SYMBOLS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/"
+        "kicad-nightly-symbols_3_all.deb\n"
+        f"ARG KICAD_NIGHTLY_SYMBOLS_DEB_SHA256={'c' * 64}\n",
+        encoding="utf-8",
+    )
+    statuses = check_kicad_download_pins(tmp_path)
+    assert [status.outdated for status in statuses] == [True, True, False]
+    assert "outside the KiCad nightly Launchpad files endpoint" in statuses[0].note
+    assert "URL is malformed" in statuses[1].note
 
 
 def test_measure_image_tools_reads_cern_commit_file(monkeypatch: pytest.MonkeyPatch) -> None:

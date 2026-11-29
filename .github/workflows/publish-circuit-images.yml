@@ -261,7 +261,7 @@ jobs:
       - name: Upload tools Trivy SARIF
         # A rehearsal must not file code-scanning alerts.
         if: ${{ always() && inputs.skip_tools != true && (inputs.dry_run != true && github.event_name != 'pull_request') && hashFiles('trivy-circuit-tools.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-circuit-tools.sarif
           category: trivy-circuit-tools
@@ -304,7 +304,7 @@ jobs:
       - parallel:
           - name: Generate tools SPDX SBOM
             if: inputs.skip_tools != true
-            uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+            uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
             env:
               # Dry runs read the daemon-loaded image; real runs pull the
               # pushed digest from the registry.
@@ -427,11 +427,9 @@ jobs:
           fi
           grep -q '"filelock>=4.2.1"' "$RUNNER_TEMP/sdk/pyproject.toml"
           uv lock --project "$RUNNER_TEMP/sdk" \
-            --upgrade-package fsspec --upgrade-package litellm \
-            --upgrade-package pillow --upgrade-package pypdf \
-            --upgrade-package aiohttp --upgrade-package authlib \
-            --upgrade-package oauthlib --upgrade-package dnspython \
-            --upgrade-package virtualenv --upgrade-package filelock
+            --upgrade-package fsspec --upgrade-package pypdf \
+            --upgrade-package aiohttp --upgrade-package oauthlib \
+            --upgrade-package dnspython
           for want in fsspec:2026.6.0 litellm:1.100.4 pillow:13.0.0 pypdf:6.21.2 aiohttp:3.14.4 authlib:1.9.1 oauthlib:4.0.0 dnspython:2.9.0 virtualenv:21.14.9 filelock:4.2.1; do \
             pkg="${want%%:*}"; floor="${want##*:}"; \
             newver=$(grep -A2 "name = \"$pkg\"" "$RUNNER_TEMP/sdk/uv.lock" | grep 'version =' | head -1 | cut -d'"' -f2); \
@@ -583,7 +581,7 @@ jobs:
       - name: Upload server Trivy SARIF
         # A rehearsal must not file code-scanning alerts.
         if: ${{ always() && (inputs.dry_run != true && github.event_name != 'pull_request') && hashFiles('trivy-circuit-server.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-circuit-server.sarif
           category: trivy-circuit-server
@@ -608,7 +606,7 @@ jobs:
       # group; the SBOM packaging chain follows the implicit wait.
       - parallel:
           - name: Generate server SPDX SBOM
-            uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+            uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
             env:
               # Dry runs read the daemon-loaded image; real runs pull the
               # pushed digest from the registry.

@@ -993,6 +993,57 @@ def check_kicad_ppa(repo_root: Path, *, fetch: Fetch = _default_fetch) -> list[S
     ]
 
 
+def check_kicad_download_pins(repo_root: Path) -> list[Status]:
+    """Validate the KiCad package artifact pins embedded in Dockerfile ARGs.
+
+    Launchpad does not publish per-file SHA-256 metadata in the PPA package
+    index, so the checker cannot compare hashes with an upstream digest. It
+    still fails closed on pins that no longer name the same package/version,
+    use the wrong artifact architecture, leave the Launchpad files endpoint,
+    or carry a malformed hash.
+    """
+
+    args = docker_arg_pins(repo_root)
+    statuses: list[Status] = []
+    for package, version_arg in KICAD_PACKAGES:
+        prefix = version_arg.removesuffix("_VERSION")
+        version = args.get(version_arg, "")
+        url = args.get(f"{prefix}_DEB_URL", "")
+        sha256 = args.get(f"{prefix}_DEB_SHA256", "")
+        arch = "amd64" if package == "kicad-nightly" else "all"
+        artifact = f"{package}_{version}_{arch}.deb"
+        problems: list[str] = []
+        try:
+            split = urlsplit(url)
+        except ValueError:
+            split = None
+            problems.append("URL is malformed")
+        prefix = "/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/"
+        if split is not None and (
+            split.scheme != "https"
+            or split.hostname != "launchpad.net"
+            or not split.path.startswith(prefix)
+        ):
+            problems.append("URL is outside the KiCad nightly Launchpad files endpoint")
+        if split is not None and not split.path.endswith("/" + artifact):
+            problems.append(f"URL does not end with {artifact}")
+        if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+            problems.append("SHA-256 is not 64 lowercase hex characters")
+        statuses.append(
+            Status(
+                f"{package} download pin",
+                artifact,
+                "URL/version/architecture plus SHA-256 format",
+                "Dockerfile KiCad artifact pins",
+                bool(problems),
+                "; ".join(problems)
+                if problems
+                else "artifact URL matches the package pin; hash format valid",
+            )
+        )
+    return statuses
+
+
 def check_docker_args(repo_root: Path, *, fetch_json: FetchJson = _default_json) -> list[Status]:
     args = docker_arg_pins(repo_root)
     semeru_major = args.get("SEMERU_JRE_VERSION", "0").split(".")[0]
@@ -1226,6 +1277,7 @@ def check_dependency_updates(
 
     statuses = [
         *check_kicad_ppa(repo_root, fetch=fetch),
+        *check_kicad_download_pins(repo_root),
         *check_docker_args(repo_root, fetch_json=fetch_json),
         *check_git_commit_pins(repo_root),
         *check_apt_packages(),
