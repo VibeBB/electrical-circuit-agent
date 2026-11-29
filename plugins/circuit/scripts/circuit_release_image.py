@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import NamedTuple, cast
 from urllib.error import HTTPError
@@ -23,6 +24,7 @@ VERSION_RE = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*
 SHA_RE = re.compile(r"[0-9a-f]{40}")
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 MAX_ASSET_BYTES = 1024 * 1024
+TRUSTED_ROOT = "trusted-root.jsonl"
 
 
 class ReleaseImage(NamedTuple):
@@ -78,7 +80,7 @@ def _release_tag(plugin_json: Path) -> str:
     return f"v{version}"
 
 
-def resolve(plugin_json: Path) -> ReleaseImage:
+def resolve(plugin_json: Path, *, cache: Path | None = None) -> ReleaseImage:
     tag = _release_tag(plugin_json)
     try:
         data = _download(tag, MANIFEST)
@@ -91,10 +93,61 @@ def resolve(plugin_json: Path) -> ReleaseImage:
         manifest.write_bytes(data)
         bundle = Path(tmp) / BUNDLE
         bundle.write_bytes(_download(tag, BUNDLE))
-        return verify_local(plugin_json, manifest, bundle)
+        if cache is None:
+            return verify_local(plugin_json, manifest, bundle)
+        gh = shutil.which("gh")
+        if gh is None:
+            raise ValueError("GitHub CLI (gh) is required to verify release image metadata")
+        root = Path(tmp) / TRUSTED_ROOT
+        root.write_bytes(subprocess.check_output([gh, "attestation", "trusted-root"], timeout=120))
+        release = verify_local(plugin_json, manifest, bundle, trusted_root=root)
+        _write_cache(cache, manifest, bundle, root)
+        return release
 
 
-def verify_local(plugin_json: Path, manifest: Path, bundle: Path) -> ReleaseImage:
+def _cache_path(tag: str) -> Path:
+    return Path.home() / ".cache" / "vibebb" / "verified-releases" / REPOSITORY / f"{tag}.zip"
+
+
+def _write_cache(cache: Path, *files: Path) -> None:
+    cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=cache.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            with zipfile.ZipFile(stream, "w") as archive:
+                for path in files:
+                    archive.write(path, path.name)
+            stream.close()
+            temporary.replace(cache)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _resolve_cached(plugin_json: Path, cache: Path) -> ReleaseImage | None:
+    try:
+        archive = zipfile.ZipFile(cache)
+    except FileNotFoundError:
+        return None
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"invalid verified release cache: {cache}") from exc
+    with archive, tempfile.TemporaryDirectory(prefix="verified-release-") as tmp:
+        paths = [Path(tmp) / name for name in (MANIFEST, BUNDLE, TRUSTED_ROOT)]
+        try:
+            for path in paths:
+                with archive.open(path.name) as stream:
+                    data = stream.read(MAX_ASSET_BYTES + 1)
+                if not data or len(data) > MAX_ASSET_BYTES:
+                    raise ValueError(f"invalid cached asset size: {path.name}")
+                path.write_bytes(data)
+        except (zipfile.BadZipFile, KeyError) as exc:
+            raise ValueError(f"invalid verified release cache: {cache}") from exc
+        manifest, bundle, root = paths
+        return verify_local(plugin_json, manifest, bundle, trusted_root=root)
+
+
+def verify_local(
+    plugin_json: Path, manifest: Path, bundle: Path, *, trusted_root: Path | None = None
+) -> ReleaseImage:
     tag = _release_tag(plugin_json)
     with manifest.open("rb") as stream:
         data = stream.read(MAX_ASSET_BYTES + 1)
@@ -128,6 +181,7 @@ def verify_local(plugin_json: Path, manifest: Path, bundle: Path) -> ReleaseImag
                 "--signer-digest",
                 image.commit,
                 "--deny-self-hosted-runners",
+                *(["--custom-trusted-root", str(trusted_root)] if trusted_root is not None else []),
             ],
             check=True,
             capture_output=True,
@@ -142,8 +196,12 @@ def verify_local(plugin_json: Path, manifest: Path, bundle: Path) -> ReleaseImag
 
 
 def resolve_if_released(plugin_json: Path) -> ReleaseImage | None:
+    cache = _cache_path(_release_tag(plugin_json))
+    cached = _resolve_cached(plugin_json, cache)
+    if cached is not None:
+        return cached
     try:
-        return resolve(plugin_json)
+        return resolve(plugin_json, cache=cache)
     except MissingManifest as missing:
         tag = missing.tag
         try:

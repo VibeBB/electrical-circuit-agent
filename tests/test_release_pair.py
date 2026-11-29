@@ -95,6 +95,44 @@ def test_present_manifest_with_missing_bundle_never_falls_back(
         resolver.resolve_if_released(plugin)
 
 
+def test_verified_release_can_be_reused_without_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = tmp_path / "plugin.json"
+    plugin.write_text('{"version":"1.2.3"}', encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    candidate.write_manifest(manifest, "v1.2.3", SOURCE, TOOLS, SERVER)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(resolver.shutil, "which", lambda _: "/usr/bin/gh")
+    offline = False
+
+    def download(tag: str, asset: str) -> bytes:
+        assert not offline and tag == "v1.2.3"
+        return manifest.read_bytes() if asset == resolver.MANIFEST else b"signed bundle"
+
+    def trusted_root(args: list[str], **_kwargs: object) -> bytes:
+        assert not offline and args[-1] == "trusted-root"
+        return b"trusted root"
+
+    def verify(args: list[str], **_kwargs: object) -> None:
+        assert Path(args[3]).read_bytes() == manifest.read_bytes()
+        assert Path(args[5]).read_bytes() == b"signed bundle"
+        assert Path(args[args.index("--custom-trusted-root") + 1]).read_bytes() == b"trusted root"
+        assert resolver.RELEASE_WORKFLOW in args and SOURCE in args
+
+    monkeypatch.setattr(resolver, "_download", download)
+    monkeypatch.setattr(subprocess, "check_output", trusted_root)
+    monkeypatch.setattr(subprocess, "run", verify)
+    assert resolver.resolve_if_released(plugin) == (TOOLS, SERVER, SOURCE)
+    offline = True
+    assert resolver.resolve_if_released(plugin) == (TOOLS, SERVER, SOURCE)
+    (tmp_path / ".cache/vibebb/verified-releases" / resolver.REPOSITORY / "v1.2.3.zip").write_bytes(
+        b"invalid archive"
+    )
+    with pytest.raises(ValueError, match="invalid verified release cache"):
+        resolver.resolve_if_released(plugin)
+
+
 def test_version_bump_refuses_leading_zero() -> None:
     result = subprocess.run(
         [sys.executable, "scripts/bump_version.py", "--set", "999.02.0", "--dry-run"],

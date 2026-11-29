@@ -407,6 +407,14 @@ default-branch and legacy installs can use the checked-in lock when the
 version tag has no verifier or GitHub reports no public Release yet.
 Exact tag checkouts can use the checked-in lock while publication is pending;
 once published, their signed source commit must match local HEAD.
+
+Run the plugin launcher's `prewarm` command with Docker, network access, and
+a GitHub CLI that provides `gh attestation trusted-root`. It verifies the Release
+assets and pulls the immutable digest. Later commands can verify the cached
+signed assets with the cached GitHub trust roots and use the local image offline.
+Keep `gh` installed. To fetch and verify fresh metadata, remove the version's
+archive under `~/.cache/vibebb/verified-releases/VibeBB/electrical-circuit-agent/` and run `prewarm` online. A bad cache fails closed.
+
 Once a public Release exists for a tag carrying the verifier, both assets
 are required. Partial assets, signature failures, and other lookup or
 verification errors still stop resolution. Repository checkouts retain
