@@ -135,3 +135,10 @@ def test_release_verifies_the_upload_zip_bundle_before_publishing() -> None:
     verification = release.index('gh attestation verify "$zip"')
     assert release.index('cp "$ZIP_BUNDLE"') < verification < release.index("gh release create")
     assert 'signer-digest "$RELEASE_SHA"' in release
+
+
+def test_server_strip_uses_only_the_explicit_build_base() -> None:
+    dockerfile = Path("docker/circuit-server-strip.Dockerfile").read_text(encoding="utf-8")
+    assert "\nARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n" in dockerfile
+    workflow = Path(candidate.PUBLISHER).read_text(encoding="utf-8")
+    assert '--build-arg "BASE_IMAGE=$sdk_ref"' in workflow

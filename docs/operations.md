@@ -376,6 +376,10 @@ publishes `circuit-image-pair.json` with its signed bundle in the GitHub Release
 Registry tag updates are separate operations, so only the verified Release
 manifest—not an individual registry tag—establishes a matched pair.
 
+The server strip Dockerfile is included in dependency scanning but has no
+external `BASE_IMAGE` version pin. The publisher supplies the just-built
+server digest for a registry build (or its local tag in a dry run).
+
 For a versioned install, resolve the Release metadata and use the two
 returned digest references. From a trusted checkout of the version tag
 (with GitHub CLI installed), run:
