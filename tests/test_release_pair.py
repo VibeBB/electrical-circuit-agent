@@ -186,6 +186,24 @@ def test_missing_pair_assets_distinguish_pending_tag_from_public_release(
         assert resolver.resolve_if_released(plugin) is None
 
 
+def test_legacy_lock_fallback_does_not_depend_on_release_api_quota(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin_json = tmp_path / "plugin.json"
+    plugin_json.write_text('{"version":"1.2.3"}', encoding="utf-8")
+
+    def urlopen(url: str, *, timeout: int) -> object:
+        if url.startswith("https://api.github.com/"):
+            raise HTTPError(url, 403, "API rate limit exceeded", Message(), None)
+        raise HTTPError(url, 404, "Not Found", Message(), None)
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(resolver, "urlopen", urlopen)
+    assert resolver.resolve_if_released(plugin_json) is None
+    with pytest.raises(HTTPError, match="API rate limit exceeded"):
+        resolver.resolve_if_released(plugin_json, allow_legacy=False)
+
+
 def test_publisher_gates_pair_on_both_images_and_not_skipping_tools() -> None:
     workflow = Path(candidate.PUBLISHER).read_text(encoding="utf-8")
     for path in (

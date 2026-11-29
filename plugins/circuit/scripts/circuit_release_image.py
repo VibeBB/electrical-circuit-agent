@@ -211,19 +211,18 @@ def resolve_if_released(plugin_json: Path, *, allow_legacy: bool = True) -> Rele
                 raise
         else:
             raise missing
+        if allow_legacy:
+            url = f"https://raw.githubusercontent.com/{REPOSITORY}/refs/tags/{tag}/{VERIFIER_PATH}"
+            try:
+                with urlopen(url, timeout=30):
+                    pass
+            except HTTPError as exc:
+                if exc.code == 404:
+                    return None
+                raise
         release_url = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{tag}"
         try:
             with urlopen(release_url, timeout=30):
-                pass
-        except HTTPError as exc:
-            if exc.code == 404:
-                return None
-            raise
-        if not allow_legacy:
-            raise missing
-        url = f"https://raw.githubusercontent.com/{REPOSITORY}/refs/tags/{tag}/{VERIFIER_PATH}"
-        try:
-            with urlopen(url, timeout=30):
                 pass
         except HTTPError as exc:
             if exc.code == 404:
