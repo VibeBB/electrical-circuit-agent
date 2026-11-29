@@ -178,6 +178,8 @@ jobs:
         background: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-tools
           subject-digest: ${{ steps.tools.outputs.digest }}
           push-to-registry: true
@@ -209,6 +211,8 @@ jobs:
         if: inputs.skip_tools != true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           # Scan the sha tag the build pushed — it resolves to the pushed
           # digest remotely on real runs and to the daemon-loaded image in
@@ -240,6 +244,8 @@ jobs:
         if: ${{ always() && inputs.skip_tools != true && steps.tools.outputs.digest != '' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           scan-ref: ghcr.io/${{ env.IMAGE_OWNER }}/circuit-tools:${{ github.sha }}-tools
           cache-dir: ${{ runner.temp }}/trivy-cache
@@ -375,6 +381,8 @@ jobs:
         background: true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-tools
           subject-digest: ${{ steps.tools.outputs.digest }}
           sbom-path: ${{ runner.temp }}/circuit-tools.spdx.json
@@ -542,6 +550,8 @@ jobs:
         id: trivy-scan-server
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           # Scan the pushed digest on real runs; SERVER_REF carries the
           # daemon-local tag under dry runs.
@@ -562,6 +572,8 @@ jobs:
         if: ${{ always() && env.SERVER_DIGEST != '' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          # The job pre-warms this cache; restoring the date-keyed cache over it fails.
+          cache: false
           scan-type: image
           scan-ref: ${{ env.SERVER_REF }}
           cache-dir: ${{ runner.temp }}/trivy-cache
@@ -598,6 +610,8 @@ jobs:
         background: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-server
           subject-digest: ${{ env.SERVER_DIGEST }}
           push-to-registry: true
@@ -658,6 +672,8 @@ jobs:
         background: true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-server
           subject-digest: ${{ env.SERVER_DIGEST }}
           sbom-path: ${{ runner.temp }}/circuit-server.spdx.json
@@ -697,6 +713,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.skip_tools != true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
+          # The optional artifact metadata record cannot resolve freshly pushed GHCR images.
+          create-storage-record: false
           subject-name: ghcr.io/vibebb/circuit-server
           subject-digest: ${{ env.SERVER_DIGEST }}
           predicate-type: https://vibebb.org/attestations/image-pair/v1
