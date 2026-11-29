@@ -92,6 +92,7 @@ def test_present_manifest_with_missing_bundle_never_falls_back(
         raise HTTPError(asset, 404, "Not Found", Message(), None)
 
     monkeypatch.setattr(resolver, "_download", download)
+    monkeypatch.setattr(launcher, "circuit_release_image", resolver)
     with pytest.raises(HTTPError):
         resolver.resolve_if_released(plugin)
 
