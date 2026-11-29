@@ -20,6 +20,8 @@ INPUTS = (
     "docker/**",
     ".dockerignore",
     ".trivyignore",
+    "fixtures/smoke-board/**",
+    "scripts/trivy_report_utils.py",
     "src/**",
     "plugins/circuit/**",
     "libraries/**",
