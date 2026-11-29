@@ -200,7 +200,7 @@ RUN if [ -f /usr/share/doc/kicad-nightly-symbols/LICENSE.md ]; then \
        fi \
     && mkdir -p /home/circuit/.config/kicad /home/circuit/.cache/kicad \
     && chown -R circuit:circuit /home/circuit \
-    && uv export --frozen --no-dev --no-emit-project --format requirements-txt \
+    && uv export --frozen --no-dev --no-group sdk-check --no-emit-project --format requirements-txt \
         --output-file /tmp/circuit-requirements.txt \
     && uv pip install --system --break-system-packages \
         --requirement /tmp/circuit-requirements.txt \

@@ -76,9 +76,9 @@ were reviewed as follows:
 | Component | From -> to | Decision | Evaluation |
 | --- | --- | --- | --- |
 | httpx | 0.28.1 -> 0.29.0 | adopted through lock | HTTP transport maintenance under the SDK/litellm boundary; no direct call-site or new client feature is used here. |
-| libtmux | 0.62.0 -> 0.70.0 | adopted through lock | Terminal/tmux integration fixes are upstream SDK behavior; VibeBB does not configure tmux directly. |
+| libtmux | 0.62.0 -> 0.70.0 | adopted through lock | Reviewed the 0.63-0.70 changelog entries, including the tmux 3.3a minimum and terminal timeout/error-handling changes. Plugin sessions run through the upstream SDK terminal integration rather than direct tmux configuration; CI/dev images provision current tmux, so no compatibility change is needed. |
 | tree-sitter | 0.26.1 -> 0.27.0 | adopted through lock | Parser runtime maintenance for SDK editing/indexing paths; this repository does not add grammars or parser calls. |
-| fastmcp / fastmcp-slim | 4.2.3 -> 4.2.6 | adopted through lock | MCP compatibility patch updates; plugin-load smoke remains the integration gate. |
+| fastmcp / fastmcp-slim | 4.2.3 -> 4.2.6 | adopted through lock | Reviewed the 4.2.4-4.2.6 patch-line MCP compatibility fixes after the SDK 4.2.0 baseline; plugin-load smoke remains the integration gate. |
 | litellm | 1.108.14 -> 1.108.21 | adopted through lock | Patch-line provider/security maintenance; no model profile or router configuration changes. |
 | filelock | 4.2.12 -> 4.3.2 | adopted through lock | Locking behavior fixes; no direct repository use. |
 | posthog | 8.1.0 -> 8.4.0 | adopted through lock where present | Telemetry dependency of the SDK chain; no VibeBB telemetry feature is enabled or configured. |
@@ -93,6 +93,6 @@ must be a separate scoped change with its own tests.
 
 ## Non-adoptions and deferrals
 
-- Python 3.15 remains a recorded deferral because the OpenHands SDK -> litellm -> fastuuid chain still lacks a cp315-capable fastuuid release. The canary leg remains the promotion detector.
+- Python 3.15 remains a recorded deferral because the OpenHands SDK dependency chain is not Python-3.15-ready: fastuuid still lacks a cp315-capable release and the resolved litellm 1.108.21 metadata also declares `Requires-Python: <3.15`. The canary leg remains the promotion detector.
 - Agent-server projects/board APIs and the Antigravity ACP provider are upstream capabilities but are not wired into this plugin because the plugin distribution does not configure those server-side surfaces.
 - The digest locks in `docker/image-digests.json` and plugin `tools-image.json` files are publisher outputs and are not hand-edited in this sweep.

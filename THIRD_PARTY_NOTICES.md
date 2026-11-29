@@ -23,9 +23,9 @@ legal advice.
 - License: GPL-3.0-or-later
 - Source: <https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/>
 - Package: `kicad-nightly`
-- Version: `202611201144+4f26951493~190~ubuntu26.04.1`
-- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202611201144+4f26951493~190~ubuntu26.04.1_amd64.deb)
-- Package SHA-256: `8035fd6a97ec669f06c2b8cd96d2f82a7312bc71c09876bd4b80d2d24c77c353`
+- Version: `202611281141+54914b100d~190~ubuntu26.04.1`
+- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202611281141+54914b100d~190~ubuntu26.04.1_amd64.deb)
+- Package SHA-256: `c4b461a3040e580d6939bb9c05996bc2175e0d1cece2f97666a837a701f1a861`
 - Executable: `/usr/lib/kicad-nightly/bin/kicad-cli`
 
 ## KiCad official symbol / footprint libraries
@@ -37,8 +37,8 @@ legal advice.
   waives Section 3 of CC-BY-SA.
 - Packages: `kicad-nightly-symbols`, `kicad-nightly-footprints`
 - Versions:
-  - symbols `202611200121+2f6414dda~12~ubuntu26.04.1`
-  - footprints `202611021521+a0dcd398e~14~ubuntu26.04.1`
+  - symbols `202611250806+eaf473e70~12~ubuntu26.04.1`
+  - footprints `202611280822+359d578ab~14~ubuntu26.04.1`
 
 ## KiCad Library Convention checker
 
@@ -66,8 +66,8 @@ legal advice.
 
 - License: CERN-OHL-P-2.0
 - Source: <https://gitlab.com/ohwr/cern-kicad-libs>
-- Commit: `f793f03a4c850628d28cc70c442fa1b242c4e967`
-- Commit date: 2026-11-20 UTC
+- Commit: `0cc9c655f2cd9ea7b88d458f83bee058932b064e`
+- Commit date: 2026-11-29 UTC
 - Location: `libraries/cern-kicad-libs`
 - The upstream LICENSE is preserved inside the submodule.
 
@@ -105,8 +105,8 @@ legal advice.
 ## OpenHands Software Agent SDK
 
 - License: MIT
-- Packages: `openhands-sdk==1.59.0`, `openhands-tools==1.59.0`
-- Source: <https://pypi.org/project/openhands-sdk/1.59.0/>
+- Packages: `openhands-sdk==1.64.1`, `openhands-tools==1.64.1`
+- Source: <https://pypi.org/project/openhands-sdk/1.64.1/>
 - The project uses the SDK as a dependency and does not vendor SDK code.
 
 ## Python runtime dependencies
@@ -125,9 +125,16 @@ direct dependencies are:
   and <https://github.com/Open-Cascade-SAS/OCCT/blob/master/OCCT_LGPL_EXCEPTION.txt>.
 - `mcp>=1.29,<2`: MIT — <https://pypi.org/project/mcp/>
 - `pydantic>=2`: MIT — <https://pypi.org/project/pydantic/>
-- `openhands-sdk==1.59.0`: MIT — <https://pypi.org/project/openhands-sdk/1.59.0/>
-- `openhands-tools==1.59.0`: MIT — <https://pypi.org/project/openhands-tools/1.59.0/>
+- `openhands-sdk==1.64.1`: MIT — <https://pypi.org/project/openhands-sdk/1.64.1/>
+- `openhands-tools==1.64.1`: MIT — <https://pypi.org/project/openhands-tools/1.64.1/>
 
 Transitive dependencies (anyio, httpx, starlette, etc.) follow the pins in
 `uv.lock` and each PyPI distribution's own metadata. This file is not legal
 advice.
+
+## Workflow security lint tools
+
+- zizmor 1.33.1: MIT; downloaded as the pinned PyPI wheel by workflow lint and
+  run unmodified against `.github/workflows`.
+- actionlint 1.7.12: MIT; downloaded as the pinned release tarball by workflow
+  lint and run unmodified against `.github/workflows`.
