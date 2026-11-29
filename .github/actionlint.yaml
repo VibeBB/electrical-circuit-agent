@@ -19,9 +19,6 @@ paths:
   .github/workflows/container-audit.yml:
     ignore:
       - 'step must run script with "run" section or run action with "uses" section'
-  .github/workflows/digest-lock-sweep.yml:
-    ignore:
-      - 'unexpected key "cache-mode" for "job" section'
   .github/workflows/ghcr-tag-retention.yml:
     ignore:
       - 'unexpected key "cache-mode" for "job" section'
