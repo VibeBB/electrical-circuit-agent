@@ -160,4 +160,12 @@ def resolve_if_released(plugin_json: Path) -> ReleaseImage | None:
             if exc.code == 404:
                 return None
             raise
+        release_url = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{tag}"
+        try:
+            with urlopen(release_url, timeout=30):
+                pass
+        except HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise
         raise missing

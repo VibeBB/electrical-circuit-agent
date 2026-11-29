@@ -394,10 +394,12 @@ PY
 Use this same read-only command if post-publication verification fails;
 never modify an existing Release to retry. Installed launchers verify the
 signed manifest before obtaining the tools image. Without release assets,
-default-branch and legacy installs can use the checked-in lock only when
-the tag does not carry the release verifier. A missing bundle, signature
-failure or other verification error stops the install; it does not select a
-different image. Repository checkouts retain their development locks.
+default-branch and legacy installs can use the checked-in lock when the
+version tag has no verifier or GitHub reports no public Release yet.
+Once a public Release exists for a tag carrying the verifier, both assets
+are required. Partial assets, signature failures, and other lookup or
+verification errors still stop resolution. Repository checkouts retain
+their development locks.
 
 The image publish workflow supports a `dry_run` dispatch: it builds and
 checks local images without registry writes, attestations or SARIF uploads.

@@ -1,5 +1,6 @@
 import json
 import subprocess
+from contextlib import nullcontext
 from email.message import Message
 from pathlib import Path
 from urllib.error import HTTPError
@@ -86,6 +87,28 @@ def test_present_manifest_with_missing_bundle_never_falls_back(
     monkeypatch.setattr(resolver, "_download", download)
     with pytest.raises(HTTPError):
         resolver.resolve_if_released(plugin)
+
+
+@pytest.mark.parametrize("published", [True, False])
+def test_missing_pair_assets_distinguish_pending_tag_from_public_release(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, published: bool
+) -> None:
+    plugin = tmp_path / "plugin.json"
+    plugin.write_text('{"version":"1.2.3"}', encoding="utf-8")
+
+    def urlopen(url: str, *, timeout: int) -> object:
+        marker = f"https://raw.githubusercontent.com/{resolver.REPOSITORY}/refs/tags/v1.2.3"
+        release = f"https://api.github.com/repos/{resolver.REPOSITORY}/releases/tags/v1.2.3"
+        if url == f"{marker}/{resolver.VERIFIER_PATH}" or (published and url == release):
+            return nullcontext()
+        raise HTTPError(url, 404, "Not Found", Message(), None)
+
+    monkeypatch.setattr(resolver, "urlopen", urlopen)
+    if published:
+        with pytest.raises(resolver.MissingManifest):
+            resolver.resolve_if_released(plugin)
+    else:
+        assert resolver.resolve_if_released(plugin) is None
 
 
 def test_publisher_gates_pair_on_both_images_and_not_skipping_tools() -> None:
