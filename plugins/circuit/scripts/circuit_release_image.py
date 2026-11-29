@@ -189,4 +189,16 @@ def resolve_checkout(plugin_json: Path, root: Path) -> ReleaseImage | None:
         encoding="utf-8",
         timeout=15,
     )
-    return resolve(plugin_json) if match.returncode == 0 and match.stdout.strip() == tag else None
+    if match.returncode != 0 or match.stdout.strip() != tag:
+        return None
+    release = resolve_if_released(plugin_json)
+    if release is not None:
+        commit = subprocess.check_output(
+            [git, "rev-parse", "--verify", "HEAD"],
+            cwd=root,
+            encoding="utf-8",
+            timeout=15,
+        ).strip()
+        if release.commit != commit:
+            raise ValueError(f"signed release image for {tag} does not match checkout commit")
+    return release

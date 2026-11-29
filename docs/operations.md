@@ -405,6 +405,8 @@ never modify an existing Release to retry. Installed launchers verify the
 signed manifest before obtaining the tools image. Without release assets,
 default-branch and legacy installs can use the checked-in lock when the
 version tag has no verifier or GitHub reports no public Release yet.
+Exact tag checkouts can use the checked-in lock while publication is pending;
+once published, their signed source commit must match local HEAD.
 Once a public Release exists for a tag carrying the verifier, both assets
 are required. Partial assets, signature failures, and other lookup or
 verification errors still stop resolution. Repository checkouts retain
