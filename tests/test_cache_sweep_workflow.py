@@ -46,10 +46,10 @@ fi
     date.write_text(
         """#!/usr/bin/env python3
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 args = sys.argv[1:]
-now = datetime.now(UTC)
+now = datetime.now(timezone.utc)
 if args == ["+%G-W%V"]:
     iso = now.isocalendar()
     print(f"{iso.year:04d}-W{iso.week:02d}")

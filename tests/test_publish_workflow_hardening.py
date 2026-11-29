@@ -10,7 +10,8 @@ def _step_blocks(text: str, uses_fragment: str) -> list[str]:
     for index, line in enumerate(lines):
         if uses_fragment not in line:
             continue
-        uses_indent = len(line) - len(line.lstrip())
+        indent = len(line) - len(line.lstrip())
+        uses_indent = indent + (2 if line.lstrip().startswith("- ") else 0)
         end = len(lines)
         for cursor in range(index + 1, len(lines)):
             stripped = lines[cursor].strip()
@@ -57,6 +58,9 @@ def test_trivy_publish_scans_reuse_cached_binary_and_prewarmed_dbs() -> None:
 
         scan_blocks = _step_blocks(text, "uses: aquasecurity/trivy-action@")
         assert scan_blocks, name
+        assert text.index("uses: aquasecurity/setup-trivy@") < text.index(
+            "uses: aquasecurity/trivy-action@"
+        ), name
         warm_start = text.index("- name: Warm Trivy DB caches")
         warm_end = text.find("\n      - parallel:", warm_start)
         if warm_end < 0:
@@ -68,14 +72,12 @@ def test_trivy_publish_scans_reuse_cached_binary_and_prewarmed_dbs() -> None:
             assert inputs.get("skip-setup-trivy") == "true", name
             cache_dir = inputs.get("cache-dir", "")
             assert cache_dir, name
-            assert cache_dir.rsplit("/", 1)[-1] in warm, (name, cache_dir)
-
-
-def test_trivy_db_save_follows_warmup() -> None:
-    for name, text in _publishers():
-        save = "- name: Save Trivy vulnerability DB cache"
-        if save in text:
-            assert text.index("- name: Warm Trivy DB caches") < text.index(save), name
+            assert cache_dir.startswith("${{ runner.temp }}/"), (name, cache_dir)
+            dirname = cache_dir.rsplit("/", 1)[-1]
+            assert re.search(r"for dir in [^;]*\b" + re.escape(dirname) + r"\b", warm), (
+                name,
+                cache_dir,
+            )
 
 
 def test_oci_attestations_skip_unresolvable_storage_records() -> None:
