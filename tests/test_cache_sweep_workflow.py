@@ -8,4 +8,6 @@ def test_cache_sweep_delete_count_survives_iteration() -> None:
     assert "cache_list=$(mktemp)" in workflow
     assert '> "$cache_list"' in workflow
     assert 'done < "$cache_list"' in workflow
-    assert "--jq '.actions_caches[] | [.id, .key, .created_at] | @tsv' |" not in workflow
+    assert (
+        "--jq '.actions_caches[] | [.id, .key, .created_at] | @tsv' |" not in workflow
+    )
