@@ -76,9 +76,10 @@ were reviewed as follows:
 | Component | From -> to | Decision | Evaluation |
 | --- | --- | --- | --- |
 | httpx | 0.28.1 -> 0.29.0 | adopted through lock | HTTP transport maintenance under the SDK/litellm boundary; no direct call-site or new client feature is used here. |
-| libtmux | 0.62.0 -> 0.70.0 | adopted through lock | Reviewed the 0.63-0.70 changelog entries, including the tmux 3.3a minimum and terminal timeout/error-handling changes. Plugin sessions run through the upstream SDK terminal integration rather than direct tmux configuration; CI/dev images provision current tmux, so no compatibility change is needed. |
+| libtmux | 0.62.0 -> 0.70.0 | adopted through lock | Reviewed the 0.63-0.70 changelog entries, including the tmux 3.3a minimum and terminal timeout/error-handling changes. Plugin sessions run through the upstream SDK terminal integration rather than direct tmux configuration. Plugin-load smoke does not start an SDK terminal, so the tmux 3.3a minimum is not a runtime compatibility precondition for these repositories; if an OpenHands runtime enables terminal execution, its host/image provisioning remains responsible for tmux. |
 | tree-sitter | 0.26.1 -> 0.27.0 | adopted through lock | Parser runtime maintenance for SDK editing/indexing paths; this repository does not add grammars or parser calls. |
 | fastmcp / fastmcp-slim | 4.2.3 -> 4.2.6 | adopted through lock | Reviewed the 4.2.4-4.2.6 patch-line MCP compatibility fixes after the SDK 4.2.0 baseline; plugin-load smoke remains the integration gate. |
+| uvicorn / sse-starlette | current lock drift | adopted through lock where resolved | These are HTTP/server transport dependencies of the MCP/SDK dependency graph. VibeBB MCP servers use stdio, so no HTTP transport feature is adopted; patch/security fixes ride the lock. |
 | litellm | 1.108.14 -> 1.108.21 | adopted through lock | Patch-line provider/security maintenance; no model profile or router configuration changes. |
 | filelock | 4.2.12 -> 4.3.2 | adopted through lock | Locking behavior fixes; no direct repository use. |
 | posthog | 8.1.0 -> 8.4.0 | adopted through lock where present | Telemetry dependency of the SDK chain; no VibeBB telemetry feature is enabled or configured. |
