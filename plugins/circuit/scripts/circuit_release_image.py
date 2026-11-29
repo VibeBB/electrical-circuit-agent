@@ -170,3 +170,23 @@ def resolve_if_released(plugin_json: Path) -> ReleaseImage | None:
                 return None
             raise
         raise missing
+
+
+def resolve_checkout(plugin_json: Path, root: Path) -> ReleaseImage | None:
+    git = shutil.which("git")
+    if git is None:
+        return None
+    branch = subprocess.run(
+        [git, "symbolic-ref", "--quiet", "HEAD"], cwd=root, capture_output=True, timeout=15
+    )
+    if branch.returncode != 1:
+        return None
+    tag = _release_tag(plugin_json)
+    match = subprocess.run(
+        [git, "describe", "--tags", "--exact-match", "--match", tag, "HEAD"],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=15,
+    )
+    return resolve(plugin_json) if match.returncode == 0 and match.stdout.strip() == tag else None

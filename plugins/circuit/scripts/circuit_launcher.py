@@ -216,9 +216,13 @@ def _image_from_lock(plugin_root: Path) -> ImagePin | None:
     plugin_json = plugin_root / ".plugin" / "plugin.json"
     repo = plugin_root.parents[1]
     development = (repo / ".git").exists() and (repo / "docker/circuit-tools.Dockerfile").is_file()
-    if plugin_json.is_file() and not development:
+    if plugin_json.is_file():
         try:
-            release = circuit_release_image.resolve_if_released(plugin_json)
+            release = (
+                circuit_release_image.resolve_checkout(plugin_json, repo)
+                if development
+                else circuit_release_image.resolve_if_released(plugin_json)
+            )
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             raise RuntimeError(f"cannot verify release image pair: {exc}") from exc
         if release is not None:
