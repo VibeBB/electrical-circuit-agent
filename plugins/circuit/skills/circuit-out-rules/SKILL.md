@@ -1,7 +1,7 @@
 ---
 name: circuit-out-rules
 description: Path rule — generated-artifact reminders injected whenever a file under out/ is touched.
-version: 1.2.0
+version: 1.2.1
 license: BSD-3-Clause
 paths:
   - "**/out/**"

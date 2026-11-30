@@ -1,7 +1,7 @@
 ---
 name: circuit-library-guard
 description: Protect the read-only KiCad and CERN library trees from edits.
-version: 1.2.0
+version: 1.2.1
 license: BSD-3-Clause
 paths:
   - libraries/**
