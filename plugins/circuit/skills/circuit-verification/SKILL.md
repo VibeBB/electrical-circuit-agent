@@ -1,7 +1,7 @@
 ---
 name: circuit-verification
 description: Interpret KiCad ERC and DRC JSON reports and perform deterministic exports.
-version: 1.2.0
+version: 1.2.1
 license: BSD-3-Clause
 triggers:
   - ERC

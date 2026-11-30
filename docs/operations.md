@@ -1903,3 +1903,8 @@ When sweeping dependencies to latest releases:
   anchore/sbom-action v0.24.4 where used. Repo-specific updates: KiCad nightly 202611201144+4f26951493 -> 202611281141+54914b100d; footprints 202611021521+a0dcd398e -> 202611280822+359d578ab; symbols 202611200121+2f6414dda -> 202611250806+eaf473e70; CERN libraries f793f03a -> 0cc9c655.
   Full changelog review:
   [SDK v1.64.1 feature evaluation](research/sdk-v1.64.1-feature-evaluation.md).
+
+- 2026-11-30: Dependency sweep. sdk/tools `==1.64.1` -> `==1.65.0`;
+  Python lockfiles regenerated with current compatible transitive versions.
+  Full changelog review:
+  [SDK v1.65.0 feature evaluation](research/sdk-v1.65.0-feature-evaluation.md).

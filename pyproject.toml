@@ -1,6 +1,6 @@
 [project]
 name = "circuit-agent"
-version = "1.2.0"
+version = "1.2.1"
 description = "OpenHands plugin foundation for conversational KiCad design"
 license = "BSD-3-Clause"
 requires-python = ">=3.12"
@@ -11,8 +11,8 @@ dependencies = [
     "cadquery-ocp-novtk==8.0.1.0.0",
     "jsonschema>=4",
     "mcp>=2",
-    "openhands-sdk==1.64.1",
-    "openhands-tools==1.64.1",
+    "openhands-sdk==1.65.0",
+    "openhands-tools==1.65.0",
 ]
 
 [dependency-groups]
