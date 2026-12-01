@@ -55,7 +55,7 @@ writes only between Konnect ops, after `save_project` has flushed. When
 clamps them back inside the frame; out-of-bounds symbols or wires must be
 re-placed through Konnect ops instead.
 
-Set `KICAD_API_SOCKET=ipc:///tmp/circuit-kicad.sock` and start the circuit API
+Set `KICAD_API_SOCKET=ipc:///tmp/circuit-kicad/api.sock` and start the circuit API
 server for the selected board first. Load the PCB toolset as needed, then use
 `update_pcb_from_schematic`, `set_component_placements`, `route_pad_to_pad`, and
 `save_project`. The source should report `ipc` for live operations. Konnect is an

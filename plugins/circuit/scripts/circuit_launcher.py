@@ -430,9 +430,12 @@ def _socket_mounts() -> list[str]:
     url = os.environ.get("KICAD_API_SOCKET", f"ipc://{_API_SOCKET_PATH}")
     path = url[len("ipc://") :] if url.startswith("ipc://") else url
     socket_path = Path(path)
+    parent = socket_path.parent
+    if parent == Path("/tmp/circuit-kicad"):
+        parent.mkdir(parents=True, exist_ok=True)
+        return ["-v", f"{parent}:{parent}"]
     if socket_path.exists():
         return ["-v", f"{socket_path}:{socket_path}"]
-    parent = socket_path.parent
     if parent not in {Path("/"), Path("/tmp"), Path(".")}:
         parent.mkdir(parents=True, exist_ok=True)
         return ["-v", f"{parent}:{parent}"]
