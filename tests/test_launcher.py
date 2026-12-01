@@ -111,6 +111,18 @@ def test_socket_mounts_existing_kicad_api_socket(
     assert module._socket_mounts() == ["-v", f"{socket_path}:{socket_path}"]
 
 
+def test_socket_mounts_creates_dedicated_parent_dir_when_socket_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _load_launcher()
+    socket_dir = tmp_path / "circuit-kicad"
+    socket_path = socket_dir / "api.sock"
+    monkeypatch.setenv("KICAD_API_SOCKET", f"ipc://{socket_path}")
+
+    assert module._socket_mounts() == ["-v", f"{socket_dir}:{socket_dir}"]
+    assert socket_dir.is_dir()
+
+
 def test_resolve_llm_model_from_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     profile_path = tmp_path / ".openhands" / "profiles" / "author.json"
     profile_path.parent.mkdir(parents=True)

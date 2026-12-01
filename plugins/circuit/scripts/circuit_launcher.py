@@ -426,11 +426,16 @@ def _ensure_image(plugin_root: Path, *, pull: bool = True, prewarm: bool = False
 
 
 def _socket_mounts() -> list[str]:
-    """Bind-mount the KiCad API socket into the container when it exists."""
+    """Bind-mount the KiCad API socket (or its dedicated parent dir) into the container."""
     url = os.environ.get("KICAD_API_SOCKET", f"ipc://{_API_SOCKET_PATH}")
     path = url[len("ipc://") :] if url.startswith("ipc://") else url
-    if Path(path).exists():
-        return ["-v", f"{path}:{path}"]
+    socket_path = Path(path)
+    if socket_path.exists():
+        return ["-v", f"{socket_path}:{socket_path}"]
+    parent = socket_path.parent
+    if parent not in {Path("/"), Path("/tmp"), Path(".")}:
+        parent.mkdir(parents=True, exist_ok=True)
+        return ["-v", f"{parent}:{parent}"]
     return []
 
 
