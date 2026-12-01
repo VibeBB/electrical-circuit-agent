@@ -492,6 +492,7 @@ def _docker_argv(image: str, source: Path | None, inner_argv: list[str]) -> list
         "docker",
         "run",
         "--rm",
+        "--init",
         "-i",
         "--network",
         "none",
@@ -561,7 +562,9 @@ def main() -> int:
         return 0
 
     source = resolve_source(plugin_root)
-    if argv[0] in _CLI_SUBCOMMANDS:
+    if argv[0] == "konnect":
+        inner = ["konnect", *argv[1:]]
+    elif argv[0] in _CLI_SUBCOMMANDS:
         inner = ["python3", "-m", "circuit", *argv]
     elif argv[0] in _MODULES:
         inner = ["python3", "-m", _MODULES[argv[0]], *argv[1:]]
