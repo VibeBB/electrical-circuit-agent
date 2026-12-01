@@ -1,7 +1,7 @@
 ---
 name: circuit-konnect
 description: Use Konnect MCP toolsets for live KiCad PCB operations without confusing them with verdict authority.
-version: 1.2.1
+version: 1.2.2
 license: BSD-3-Clause
 triggers:
   - Konnect

@@ -1,7 +1,7 @@
 ---
 name: circuit-brief
 description: Define and validate a provenance-bound design brief before KiCad authoring.
-version: 1.2.1
+version: 1.2.2
 license: BSD-3-Clause
 triggers:
   - design brief

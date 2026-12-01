@@ -1,7 +1,7 @@
 ---
 name: circuit-library-authoring
 description: Author and approve project-owned circuit-library parts from independently checked evidence.
-version: 1.2.1
+version: 1.2.2
 license: BSD-3-Clause
 triggers:
   - circuit library authoring
