@@ -16,7 +16,13 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from .kicad_cli import command_prefix
-from .paths import API_SOCKET_PATH, STATE_FILE
+from .paths import API_SOCKET_PATH, STATE_FILE, api_socket_path
+
+
+def _active_socket_path() -> Path:
+    if os.environ.get("KICAD_API_SOCKET", "").strip():
+        return api_socket_path()
+    return API_SOCKET_PATH
 
 
 class ApiServerError(RuntimeError):
@@ -100,7 +106,9 @@ def _start_locked(board_path: Path, timeout_s: float) -> ApiServerState:
 
     state_dir = _state_dir()
     state_dir.mkdir(parents=True, exist_ok=True)
-    API_SOCKET_PATH.unlink(missing_ok=True)
+    socket_path = _active_socket_path()
+    socket_path.parent.mkdir(parents=True, exist_ok=True)
+    socket_path.unlink(missing_ok=True)
     log_path = state_dir / "api-server.log"
     log_handle = log_path.open("a", encoding="utf-8")
     try:
@@ -109,7 +117,7 @@ def _start_locked(board_path: Path, timeout_s: float) -> ApiServerState:
                 *command_prefix(),
                 "api-server",
                 "--socket",
-                str(API_SOCKET_PATH),
+                str(socket_path),
                 str(board_path),
             ],
             stdout=log_handle,
@@ -123,17 +131,17 @@ def _start_locked(board_path: Path, timeout_s: float) -> ApiServerState:
     log_handle.close()
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        if _socket_ready(API_SOCKET_PATH):
+        if _socket_ready(socket_path):
             state = ApiServerState(
                 pid=process.pid,
-                socket_path=str(API_SOCKET_PATH),
+                socket_path=str(socket_path),
                 board_path=str(board_path),
                 started_at=datetime.now(UTC).isoformat(),
             )
             STATE_FILE.write_text(state.model_dump_json(indent=2), encoding="utf-8")
             return state
         if process.poll() is not None:
-            API_SOCKET_PATH.unlink(missing_ok=True)
+            socket_path.unlink(missing_ok=True)
             raise ApiServerError(f"kicad-cli exited with status {process.returncode}")
         time.sleep(0.1)
     try:
@@ -141,7 +149,7 @@ def _start_locked(board_path: Path, timeout_s: float) -> ApiServerState:
     except OSError:
         process.kill()
     process.wait()
-    API_SOCKET_PATH.unlink(missing_ok=True)
+    socket_path.unlink(missing_ok=True)
     raise ApiServerError(f"api-server did not become ready within {timeout_s:g}s")
 
 
@@ -164,7 +172,7 @@ def stop(*, timeout_s: float = 10.0) -> bool:
 def _stop_locked(timeout_s: float) -> bool:
     state = _read_state()
     if state is None:
-        API_SOCKET_PATH.unlink(missing_ok=True)
+        _active_socket_path().unlink(missing_ok=True)
         return False
     if _alive(state.pid):
         with contextlib.suppress(ProcessLookupError):

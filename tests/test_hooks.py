@@ -164,6 +164,47 @@ def test_protect_allows_reading_agent_canvas_events() -> None:
     assert _run_protect_hook(payload).returncode == 0
 
 
+def test_protect_allows_agent_canvas_workspaces_but_blocks_traversal() -> None:
+    allowed = (
+        {
+            "tool_name": "file_editor",
+            "tool_input": {
+                "command": "create",
+                "path": "/home/devin/.openhands/agent-canvas/workspaces/beacon/beacon.ux.rb",
+            },
+        },
+        {
+            "tool_name": "terminal",
+            "tool_input": {
+                "command": "echo x > /home/devin/.openhands/agent-canvas/workspaces/brief.json"
+            },
+        },
+    )
+    for payload in allowed:
+        assert _run_protect_hook(payload).returncode == 0, payload
+    blocked = (
+        {
+            "tool_name": "file_editor",
+            "tool_input": {
+                "command": "create",
+                "path": "/home/devin/.openhands/agent-canvas/workspaces/../api-key.txt",
+            },
+        },
+        {
+            "tool_name": "file_editor",
+            "tool_input": {
+                "command": "create",
+                "path": (
+                    "/home/devin/.openhands/agent-canvas/workspaces/"
+                    "libraries/cern-kicad-libs/foo.kicad_sym"
+                ),
+            },
+        },
+    )
+    for payload in blocked:
+        assert _run_protect_hook(payload).returncode == 2, payload
+
+
 def test_protect_blocks_git_and_web_access_to_confidential_artifacts(tmp_path: Path) -> None:
     project = tmp_path / "project"
     private_file = project / ".confidential" / "private.pdf"

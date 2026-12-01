@@ -15,10 +15,15 @@ mcp_config:
     args:
       - -c
       - 'p=$(for c in  "${CIRCUIT_PLUGIN_ROOT:-}" "${PLUGIN_ROOT:-}" "${OPENHANDS_PROJECT_DIR:-.}/plugins/circuit" "${HOME:-}/.agents/plugins/circuit" "${HOME:-}/.openhands/plugins/installed/circuit" "${HOME:-}/plugins/installed/circuit" "${OH_PERSISTENCE_DIR:-/nonexistent}/plugins/installed/circuit"; do [ -f "$c/scripts/circuit_launcher.py" ] && printf %s "$c" && break; done); [ -n "$p" ] || { echo "circuit plugin root unresolved" >&2; exit 2; }; exec python3 "$p/scripts/circuit_launcher.py" mcp_server'
-  konnect:
-    command: konnect
     env:
-      KICAD_API_SOCKET: ipc:///tmp/circuit-kicad.sock
+      KICAD_API_SOCKET: ipc:///tmp/circuit-kicad/api.sock
+  konnect:
+    command: sh
+    args:
+      - -c
+      - 'p=$(for c in  "${CIRCUIT_PLUGIN_ROOT:-}" "${PLUGIN_ROOT:-}" "${OPENHANDS_PROJECT_DIR:-.}/plugins/circuit" "${HOME:-}/.agents/plugins/circuit" "${HOME:-}/.openhands/plugins/installed/circuit" "${HOME:-}/plugins/installed/circuit" "${OH_PERSISTENCE_DIR:-/nonexistent}/plugins/installed/circuit"; do [ -f "$c/scripts/circuit_launcher.py" ] && printf %s "$c" && break; done); [ -n "$p" ] || { echo "circuit plugin root unresolved" >&2; exit 2; }; exec python3 "$p/scripts/circuit_launcher.py" konnect'
+    env:
+      KICAD_API_SOCKET: ipc:///tmp/circuit-kicad/api.sock
 max_iteration_per_run: 40
 max_budget_per_run: 3.0
 when_to_use_examples:

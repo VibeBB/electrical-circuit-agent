@@ -265,11 +265,21 @@ def _is_records_path(value: str) -> bool:
     )
 
 
+def _is_agent_canvas_workspace(normalized: str) -> bool:
+    parts = [part for part in normalized.split("/") if part not in ("", ".")]
+    if ".." in parts:
+        return False
+    for index in range(len(parts) - 2):
+        if parts[index : index + 3] == [".openhands", "agent-canvas", "workspaces"]:
+            return True
+    return False
+
+
 def _is_protected(value: str) -> bool:
     normalized = value.replace("\\", "/")
     return (
         any(suffix in normalized for suffix in DESIGN_SUFFIXES)
-        or any(path in normalized for path in BLOCKED_PATHS)
+        or _is_library_path(normalized)
         or _is_records_path(normalized)
     )
 
@@ -281,6 +291,10 @@ def _is_design_path(value: str) -> bool:
 
 def _is_library_path(value: str) -> bool:
     normalized = value.replace("\\", "/")
+    if _is_agent_canvas_workspace(normalized):
+        return any(
+            path in normalized for path in BLOCKED_PATHS if path != ".openhands/agent-canvas"
+        )
     return any(path in normalized for path in BLOCKED_PATHS)
 
 

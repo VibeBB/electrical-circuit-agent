@@ -426,11 +426,19 @@ def _ensure_image(plugin_root: Path, *, pull: bool = True, prewarm: bool = False
 
 
 def _socket_mounts() -> list[str]:
-    """Bind-mount the KiCad API socket into the container when it exists."""
+    """Bind-mount the KiCad API socket (or its dedicated parent dir) into the container."""
     url = os.environ.get("KICAD_API_SOCKET", f"ipc://{_API_SOCKET_PATH}")
     path = url[len("ipc://") :] if url.startswith("ipc://") else url
-    if Path(path).exists():
-        return ["-v", f"{path}:{path}"]
+    socket_path = Path(path)
+    parent = socket_path.parent
+    if parent == Path("/tmp/circuit-kicad"):
+        parent.mkdir(parents=True, exist_ok=True)
+        return ["-v", f"{parent}:{parent}"]
+    if socket_path.exists():
+        return ["-v", f"{socket_path}:{socket_path}"]
+    if parent not in {Path("/"), Path("/tmp"), Path(".")}:
+        parent.mkdir(parents=True, exist_ok=True)
+        return ["-v", f"{parent}:{parent}"]
     return []
 
 
@@ -492,6 +500,7 @@ def _docker_argv(image: str, source: Path | None, inner_argv: list[str]) -> list
         "docker",
         "run",
         "--rm",
+        "--init",
         "-i",
         "--network",
         "none",
@@ -561,7 +570,9 @@ def main() -> int:
         return 0
 
     source = resolve_source(plugin_root)
-    if argv[0] in _CLI_SUBCOMMANDS:
+    if argv[0] == "konnect":
+        inner = ["konnect", *argv[1:]]
+    elif argv[0] in _CLI_SUBCOMMANDS:
         inner = ["python3", "-m", "circuit", *argv]
     elif argv[0] in _MODULES:
         inner = ["python3", "-m", _MODULES[argv[0]], *argv[1:]]
