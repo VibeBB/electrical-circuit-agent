@@ -46,6 +46,11 @@ from test_mutation import _known_good_library_fixture  # pyright: ignore[reportP
 async def _call_tool(name: str, arguments: dict[str, Any] | None = None):
     from circuit import mcp_server
 
+    if name in mcp_server._SCOPED_WORKSPACE_TOOLS:  # pyright: ignore[reportPrivateUsage]
+        arguments = {
+            "workspace": str(Path(os.environ.get("OPENHANDS_PROJECT_DIR") or Path.cwd()).resolve()),
+            **(arguments or {}),
+        }
     return await mcp_server.call_tool(None, CallToolRequestParams(name=name, arguments=arguments))
 
 
@@ -1813,9 +1818,9 @@ def test_library_import_accepts_official_library_sources(tmp_path: Path, monkeyp
     monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(workspace))
     monkeypatch.setenv("CIRCUIT_KICAD_SHARE", str(official_root))
 
-    arguments = mcp_server._workspace_arguments(  # pyright: ignore[reportPrivateUsage]
+    _, arguments = mcp_server._tool_arguments(  # pyright: ignore[reportPrivateUsage]
         "circuit_library_import",
-        {"source_path": str(source), "origin": "kicad_official"},
+        {"source_path": str(source), "origin": "kicad_official", "workspace": str(workspace)},
     )
 
     assert arguments["source_path"] == str(source.resolve())
@@ -2172,6 +2177,8 @@ def test_rewrite_base64_images_handles_data_url_and_image_blocks(
 
 def test_konnect_call_ops_extract_image_blocks(tmp_path: Path, monkeypatch: Any) -> None:
     monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    workspace = tmp_path / "selected"
+    workspace.mkdir()
     png_bytes = (
         bytes.fromhex(
             "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
@@ -2180,7 +2187,7 @@ def test_konnect_call_ops_extract_image_blocks(tmp_path: Path, monkeypatch: Any)
         )
         + b"pad" * 400
     )
-    out_path = tmp_path / "render.png"
+    out_path = workspace / "render.png"
     out_path.write_bytes(png_bytes)
 
     # The managed konnect subprocess cannot inherit monkeypatches, so wrap the
@@ -2200,7 +2207,7 @@ def test_konnect_call_ops_extract_image_blocks(tmp_path: Path, monkeypatch: Any)
     )
     _fake_konnect(tmp_path, monkeypatch)
     monkeypatch.setenv("CIRCUIT_KONNECT", f"python3 {wrapper}")
-    monkeypatch.setenv("CIRCUIT_KONNECT_IMAGE_DIR", str(tmp_path / "konnect-images"))
+    monkeypatch.setenv("CIRCUIT_KONNECT_IMAGE_DIR", "konnect-images")
 
     async def exercise() -> None:
         result = cast(
@@ -2208,12 +2215,14 @@ def test_konnect_call_ops_extract_image_blocks(tmp_path: Path, monkeypatch: Any)
             await _call_tool(
                 "circuit_konnect_call",
                 {
+                    "workspace": str(workspace),
                     "ops": [
                         {
                             "tool": "circuit_render",
                             "arguments": {
                                 "kind": "board3d",
-                                "board_path": str(tmp_path / "b.kicad_pcb"),
+                                "workspace": str(workspace),
+                                "board_path": "b.kicad_pcb",
                                 "output_path": str(out_path),
                                 "side": "top",
                             },
@@ -2229,6 +2238,7 @@ def test_konnect_call_ops_extract_image_blocks(tmp_path: Path, monkeypatch: Any)
         image_data = cast(dict[str, str], dict_blocks[0]["data"])
         assert image_data["sha256"] == hashlib.sha256(png_bytes).hexdigest()
         extracted = Path(image_data["image_path"])
+        assert extracted.parent == workspace / "konnect-images"
         assert extracted.is_file()
         assert extracted.read_bytes() == png_bytes
 
@@ -2907,3 +2917,61 @@ def test_tool_schema_enums_match_kicad_cli_literals() -> None:
     )
     vision_request = schemas["circuit_vision_read"]["properties"]["requests"]["items"]
     assert "som_tokens" in vision_request["properties"]["kind"]["enum"]
+
+
+def test_report_writer_requires_workspace() -> None:
+    result = asyncio.run(
+        mcp_server.call_tool(
+            None,
+            CallToolRequestParams(
+                name="circuit_erc", arguments={"schematic_path": "design.kicad_sch"}
+            ),
+        )
+    )
+    assert result.is_error
+    assert isinstance(result.content[0], TextContent)
+    assert "'workspace'" in result.content[0].text
+
+
+def test_library_metrics_refuses_default_output_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    workspace = tmp_path / "selected"
+    workspace.mkdir()
+    (workspace / "library").symlink_to(tmp_path, target_is_directory=True)
+    result = asyncio.run(
+        _call_tool(
+            "circuit_library_metrics",
+            {"workspace": str(workspace), "project_path": "."},
+        )
+    )
+
+    assert result.is_error
+    assert isinstance(result.content[0], TextContent)
+    assert "symlink" in result.content[0].text
+    assert not (tmp_path / "library-metrics.json").exists()
+
+
+def test_design_report_refuses_default_output_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    root = tmp_path / "selected"
+    root.mkdir()
+    (root / "circuit-reports").symlink_to(tmp_path, target_is_directory=True)
+    result = asyncio.run(
+        _call_tool(
+            "circuit_design_report",
+            {
+                "workspace": str(root),
+                "brief_path": "brief.json",
+                "schematic_path": "board.kicad_sch",
+                "board_path": "board.kicad_pcb",
+            },
+        )
+    )
+    assert result.is_error
+    assert isinstance(result.content[0], TextContent)
+    assert "symlink" in result.content[0].text
+    assert not (tmp_path / "board.design-report.json").exists()

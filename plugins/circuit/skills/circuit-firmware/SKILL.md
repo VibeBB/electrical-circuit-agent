@@ -25,6 +25,8 @@ Set `"mcu": true` on the MCU part in the design brief. Every part with
 
 ## Export connectivity for firmware
 
+Both MCP tools below require the absolute conversation `workspace`.
+
 `circuit_firmware_export` (CLI `circuit firmware-export --brief B --netlist N --out DIR`)
 writes `<design>.firmware.json` (`artifact_kind: circuit_firmware_connectivity`):
 per MCU ref, every pin with its package pin number, KiCad `pinfunction`

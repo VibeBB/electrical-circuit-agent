@@ -43,9 +43,9 @@ def _installed_symbol_roots() -> tuple[Path, ...]:
     return kicad_share / "symbols", cern / "SchLib"
 
 
-def _footprint_library_path(value: str) -> Path:
+def _footprint_library_path(value: str, root: Path | None = None) -> Path:
     try:
-        return workspace_path(value)
+        return workspace_path(value, root)
     except ValueError as workspace_error:
         candidate = Path(value)
         if candidate.is_absolute():
@@ -59,9 +59,9 @@ def _footprint_library_path(value: str) -> Path:
         ) from workspace_error
 
 
-def _symbol_library_path(value: str) -> Path:
+def _symbol_library_path(value: str, root: Path | None = None) -> Path:
     try:
-        return workspace_path(value)
+        return workspace_path(value, root)
     except ValueError as workspace_error:
         candidate = Path(value)
         if candidate.is_absolute():
@@ -75,9 +75,11 @@ def _symbol_library_path(value: str) -> Path:
         ) from workspace_error
 
 
-def _installed_item_path(value: str, roots: tuple[Path, ...], label: str) -> Path:
+def _installed_item_path(
+    value: str, roots: tuple[Path, ...], label: str, root: Path | None = None
+) -> Path:
     try:
-        return workspace_path(value)
+        return workspace_path(value, root)
     except ValueError as workspace_error:
         candidate = Path(value)
         if candidate.is_absolute():
@@ -101,10 +103,11 @@ def _workspace_path_argument(
     value: Any,
     required_paths: set[str],
     arguments: dict[str, Any],
+    root: Path | None = None,
 ) -> Any:
     if isinstance(value, list):
         return [
-            _workspace_path_argument(name, key, item, required_paths, arguments)
+            _workspace_path_argument(name, key, item, required_paths, arguments, root)
             for item in cast(list[Any], value)
         ]
     if value is None:
@@ -124,12 +127,12 @@ def _workspace_path_argument(
 
             roots = default_roots()
             root_index = 0 if origin == "kicad_official" else 1
-            for root in (
+            for installed_root in (
                 roots.symbol_dirs[root_index],
                 roots.footprint_dirs[root_index],
             ):
                 try:
-                    return str(workspace_path(value, root=root))
+                    return str(workspace_path(value, root=installed_root))
                 except ValueError:
                     continue
     if name in {
@@ -138,26 +141,28 @@ def _workspace_path_argument(
         "circuit_library_review_status",
     }:
         if key == "symbol_lib_path":
-            return str(_symbol_library_path(value))
+            return str(_symbol_library_path(value, root))
         if key == "footprint_path":
             return str(
                 _installed_item_path(
                     value,
                     _installed_footprint_roots(),
                     "footprint",
+                    root,
                 )
             )
     if name == "circuit_export" and key == "source_path" and arguments.get("kind") == "fp_svg":
-        return str(_footprint_library_path(value))
+        return str(_footprint_library_path(value, root))
     if name == "circuit_export" and key == "source_path" and arguments.get("kind") == "sym_svg":
-        return str(_symbol_library_path(value))
-    return str(workspace_path(value))
+        return str(_symbol_library_path(value, root))
+    return str(workspace_path(value, root))
 
 
 def _workspace_arguments(
     name: str,
     arguments: dict[str, Any],
     tools: list[tuple[str, str, dict[str, Any]]],
+    root: Path | None = None,
 ) -> dict[str, Any]:
     required_paths: set[str] = set()
     for tool_name, _, schema in tools:
@@ -170,7 +175,9 @@ def _workspace_arguments(
     normalized = dict(arguments)
     for key, value in arguments.items():
         if _is_path_argument(key):
-            normalized[key] = _workspace_path_argument(name, key, value, required_paths, arguments)
+            normalized[key] = _workspace_path_argument(
+                name, key, value, required_paths, arguments, root
+            )
         elif name == "circuit_konnect_call" and key == "ops" and isinstance(value, list):
             ops: list[Any] = []
             for item in cast(list[Any], value):
@@ -185,6 +192,7 @@ def _workspace_arguments(
                                 operation_tool,
                                 cast(dict[str, Any], operation_arguments),
                                 tools,
+                                root,
                             ),
                         }
                     ops.append(operation)
@@ -201,6 +209,7 @@ def _workspace_arguments(
                 cast(str, arguments["tool"]),
                 cast(dict[str, Any], value),
                 tools,
+                root,
             )
     return normalized
 
@@ -215,16 +224,20 @@ def _socket_url(value: Any) -> str:
     return value
 
 
-def _output_path(source: Path, output: str | None, kind: str) -> Path:
+def _output_path(source: Path, output: str | None, kind: str, root: Path | None = None) -> Path:
     path = (
         Path(output) if output else source.parent / "circuit-reports" / f"{source.stem}.{kind}.json"
     )
+    if root is not None:
+        path = workspace_path(path, root)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def _netlist_path(source: Path, output: str | None) -> Path:
+def _netlist_path(source: Path, output: str | None, root: Path | None = None) -> Path:
     path = Path(output) if output else source.parent / "circuit-reports" / f"{source.stem}.net"
+    if root is not None:
+        path = workspace_path(path, root)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

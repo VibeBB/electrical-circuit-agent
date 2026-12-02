@@ -635,9 +635,13 @@ def _tool_result(raw: CallToolResult) -> tuple[bool, object]:
 
 
 async def _call_tool(
-    tool_name: str, arguments: dict[str, Any], seed: str
+    tool_name: str, arguments: dict[str, Any], seed: str, workspace: Path
 ) -> tuple[bool, object, str | None]:
     from circuit import authoring, mcp_server, visionread
+
+    spec = next((spec for spec in mcp_server.tool_specs() if spec.name == tool_name), None)
+    if spec is not None and "workspace" in spec.input_schema.get("required", []):
+        arguments = {"workspace": str(workspace), **arguments}
 
     control_answers: list[str] = []
     control_image_attribute = "_control_image"
@@ -760,7 +764,7 @@ def _run_step(
                 raise ReplayError(f"unsupported tool environment variable: {key}")
             os.environ[key] = value
         is_error, result, private_control_answer = asyncio.run(
-            _call_tool(tool_name, arguments, seed=step_id)
+            _call_tool(tool_name, arguments, seed=step_id, workspace=project)
         )
     finally:
         for key, value in saved.items():

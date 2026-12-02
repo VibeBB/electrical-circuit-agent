@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
+from mcp.types import CallToolRequestParams
 
 from circuit import board_geometry as bg
-from circuit import cli, occt, sexpr
+from circuit import cli, mcp_server, occt, sexpr
+from circuit._envelope import sidecar_path
 
 
 def _footprint(
@@ -126,6 +129,35 @@ def test_idf_export_and_pcb_hash_pin(tmp_path: Path) -> None:
     assert len(payload["pcb"]["sha256"]) == 64
     assert bg.write_board_geometry(geometry, tmp_path / "again.json", design="demo", idf=True)
     assert (tmp_path / "again.emn").read_text(encoding="utf-8") == emn
+
+
+@pytest.mark.parametrize("include_idf", [False, True])
+def test_mcp_board_geometry_uses_selected_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, include_idf: bool
+) -> None:
+    monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    root = tmp_path / "selected"
+    root.mkdir()
+    model = _step(root / "part.step", 7.0)
+    pcb = _board(root / "demo.kicad_pcb", model)
+    args = {
+        "workspace": str(root),
+        "pcb_path": pcb.name,
+        "idf": include_idf,
+        "output_path": "out/demo.board-geometry.json",
+    }
+    result = asyncio.run(
+        mcp_server.call_tool(
+            None, CallToolRequestParams(name="circuit_board_geometry_export", arguments=args)
+        )
+    )
+    assert not result.is_error, result.content
+    out = root / "out/demo.board-geometry.json"
+    envelope = json.loads(sidecar_path(out).read_text(encoding="utf-8"))
+    assert [source["path"] for source in envelope["sources"]] == [pcb.name]
+    assert (out.parent / "demo.emn").is_file() == include_idf
+    assert (out.parent / "demo.emp").is_file() == include_idf
+    assert not (tmp_path / "out").exists()
 
 
 def test_property_only_height_is_unknown_and_blocks_idf(tmp_path: Path) -> None:

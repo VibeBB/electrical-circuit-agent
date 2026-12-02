@@ -28,11 +28,15 @@ __all__ = [
 _BASE64_MIN_LENGTH = 1024
 
 
-def _konnect_image_dir() -> Path:
+def _konnect_image_dir(root: Path | None) -> Path:
     override = os.environ.get("CIRCUIT_KONNECT_IMAGE_DIR")
-    if override:
-        return Path(override)
-    return Path.cwd() / "circuit-reports" / "konnect-images"
+    if root is None:
+        return Path(override) if override else Path.cwd() / "circuit-reports" / "konnect-images"
+    from .workspace import reject_symlinks, workspace_path
+
+    path = workspace_path(override or "circuit-reports/konnect-images", root)
+    reject_symlinks(path)
+    return path
 
 
 def _decode_image_payload(value: str) -> tuple[bytes, str] | None:
@@ -98,6 +102,7 @@ async def _konnect_call(
     socket: str | None,
     ops: list[dict[str, Any]] | None = None,
     *,
+    root: Path | None = None,
     rewrite_text_block_images: Callable[[str, Path, list[int]], str] = _rewrite_text_block_images,
     rewrite_base64_images: Callable[[Any, Path, list[int]], Any] = _rewrite_base64_images,
 ) -> CallToolResult:
@@ -110,9 +115,9 @@ async def _konnect_call(
         **os.environ,
         "KICAD_API_SOCKET": socket_url,
     }
-    params = StdioServerParameters(command=command[0], args=command[1:], env=env)
+    params = StdioServerParameters(command=command[0], args=command[1:], env=env, cwd=root)
     counter = [0]
-    image_dir = _konnect_image_dir()
+    image_dir = _konnect_image_dir(root)
     async with (
         stdio_client(params) as (read_stream, write_stream),
         ClientSession(read_stream, write_stream) as session,

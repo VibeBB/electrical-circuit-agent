@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 from collections.abc import Callable
@@ -9,9 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mcp.types import CallToolRequestParams
 from pydantic import ValidationError
 
-from circuit import cli
+from circuit import cli, mcp_server
 from circuit._envelope import sidecar_path, write_envelope
 from circuit.brief import DesignBrief, load_brief
 from circuit.firmware import (
@@ -29,6 +31,36 @@ DATA = Path(__file__).parent / "data"
 BRIEF = DATA / "brief_desk_lamp.json"
 NETLIST = DATA / "netlist_desk_lamp.net"
 SHA = "0" * 64
+
+
+@pytest.mark.parametrize("with_netlist", [False, True])
+def test_mcp_firmware_handoff_uses_selected_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, with_netlist: bool
+) -> None:
+    monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    root = tmp_path / "selected"
+    root.mkdir()
+    (root / "brief.json").write_bytes(BRIEF.read_bytes())
+    (root / "board.net").write_bytes(NETLIST.read_bytes())
+    (root / "pinmap.json").write_text(json.dumps(_pinmap()), encoding="utf-8")
+    args = {"workspace": str(root), "brief_path": "brief.json"}
+    if with_netlist:
+        args["netlist_path"] = "board.net"
+
+    def call(name: str, **paths: str) -> bool | None:
+        return asyncio.run(
+            mcp_server.call_tool(None, CallToolRequestParams(name=name, arguments=args | paths))
+        ).is_error
+
+    assert not call("circuit_firmware_export")
+    out = root / "circuit-reports/brief.firmware.json"
+    envelope = json.loads(sidecar_path(out).read_text(encoding="utf-8"))
+    assert [source["path"] for source in envelope["sources"]] == (
+        ["board.net", "brief.json"] if with_netlist else ["brief.json"]
+    )
+    assert not call("circuit_firmware_check", pinmap_path="pinmap.json")
+    assert (root / "circuit-reports/brief.firmware-check.json").is_file()
+    assert not (tmp_path / "circuit-reports").exists()
 
 
 def _entry(signal: str, pad: str, net: str, function: str) -> dict[str, Any]:
