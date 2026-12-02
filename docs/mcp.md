@@ -9,6 +9,10 @@ record-image-observation hook). Errors are returned as tool errors
 (`isError`) — missing files, failed validation, and failed subprocesses are
 fail-closed.
 
+Workspace-writing, liaison, record, and sister handoff tools require `workspace`: the absolute path of the
+selected conversation workspace, within the launcher mount. Their relative
+paths and generated files are scoped to that directory.
+
 
 ## Environment & lifecycle
 
@@ -47,12 +51,12 @@ fail-closed.
 
 | Tool | Access | Inline image | Purpose | Inputs |
 |---|---|---|---|---|
-| `circuit_connectivity_export` | rw | no | Emit the wire-agent ConnectivitySource contract (*.connectivity.json) | brief_path*, netlist_path, output_path |
-| `circuit_board_geometry_export` | rw | no | Emit board outline, thickness, mount holes, part placement and heights (*.board-geometry.json, optional IDF 3.0) for mechanical-agent | pcb_path*, part_specs, step_path, idf, output_path |
-| `circuit_sim_thermal_request` | rw | no | Hand the brief's thermal or lifetime facts to simulation-agent (*.<kind>.sim.json + *.<kind>.sim-request.json) | brief_path*, kind, out_dir |
-| `circuit_sim_thermal_check` | ro | no | Check simulation-agent's hash-bound thermal or lifetime response (<kind>.response_path) | brief_path*, kind |
-| `circuit_firmware_export` | rw | no | Emit MCU pin connectivity for firmware-agent (*.firmware.json) | brief_path*, netlist_path, output_path |
-| `circuit_firmware_check` | rw | no | Check a firmware-agent pin map (*.fw-pinmap.json) against the circuit | brief_path*, pinmap_path*, netlist_path, output_path |
+| `circuit_connectivity_export` | rw | no | Emit the wire-agent ConnectivitySource contract (*.connectivity.json) | workspace*, brief_path*, netlist_path, output_path |
+| `circuit_board_geometry_export` | rw | no | Emit board outline, thickness, mount holes, part placement and heights (*.board-geometry.json, optional IDF 3.0) for mechanical-agent | workspace*, pcb_path*, part_specs, step_path, idf, output_path |
+| `circuit_sim_thermal_request` | rw | no | Hand the brief's thermal or lifetime facts to simulation-agent (*.<kind>.sim.json + *.<kind>.sim-request.json) | workspace*, brief_path*, kind, out_dir |
+| `circuit_sim_thermal_check` | ro | no | Check simulation-agent's hash-bound thermal or lifetime response (<kind>.response_path) | workspace*, brief_path*, kind |
+| `circuit_firmware_export` | rw | no | Emit MCU pin connectivity for firmware-agent (*.firmware.json) | workspace*, brief_path*, netlist_path, output_path |
+| `circuit_firmware_check` | rw | no | Check a firmware-agent pin map (*.fw-pinmap.json) against the circuit | workspace*, brief_path*, pinmap_path*, netlist_path, output_path |
 
 ## Import & export
 
@@ -110,7 +114,7 @@ fail-closed.
 | Tool | Access | Inline image | Purpose | Inputs |
 |---|---|---|---|---|
 | `circuit_human_request_create` | rw | no | Create an immutable, hash-bound HumanRequest and Markdown packet | project_path*, request*, confidential |
-| `circuit_human_request_status` | ro | no | Load a HumanRequest and report its trusted user responses | project_path*, request_id* |
+| `circuit_human_request_status` | ro | no | Load a HumanRequest and report its trusted user responses | project_path*, request_id*, workspace |
 
 ## Records (VRP) & liaison (SLP)
 

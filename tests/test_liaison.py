@@ -402,9 +402,14 @@ def test_respond_unknown_request(workspace: Path) -> None:
 def test_mcp_ux_tools(workspace: Path) -> None:
     from circuit import mcp_server
 
+    workspace = workspace / "selected"
+    workspace.mkdir()
     _write_request(workspace, "move-j2")
     result = asyncio.run(
-        mcp_server.call_tool(None, CallToolRequestParams(name="circuit_ux_inbox", arguments={}))
+        mcp_server.call_tool(
+            None,
+            CallToolRequestParams(name="circuit_ux_inbox", arguments={"workspace": str(workspace)}),
+        )
     )
     assert result.is_error is False
     payload = json.loads(cast(TextContent, result.content[0]).text)
@@ -414,7 +419,11 @@ def test_mcp_ux_tools(workspace: Path) -> None:
             None,
             CallToolRequestParams(
                 name="circuit_ux_respond",
-                arguments={"request": "move-j2", "status": "accepted"},
+                arguments={
+                    "request": "move-j2",
+                    "status": "accepted",
+                    "workspace": str(workspace),
+                },
             ),
         )
     )
@@ -423,6 +432,7 @@ def test_mcp_ux_tools(workspace: Path) -> None:
         (workspace / "liaison" / "move-j2.ux-response.json").read_text(encoding="utf-8")
     )
     assert written["status"] == "accepted"
+    assert not (workspace.parent / "liaison").exists()
 
 
 def test_cli_ux_inbox_and_respond(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:

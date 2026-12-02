@@ -99,6 +99,7 @@ from .mcp_collect import (
 )
 from .mcp_konnect import _konnect_call, _rewrite_base64_images
 from .pinsource import PinSourceInput
+from .workspace import reject_symlinks, selected_workspace, workspace_path, workspace_schema
 
 # Every tool whose result can include rendered images (returned inline as
 # ImageContent); hooks/record_image_observation.py must observe all of them.
@@ -1029,6 +1030,7 @@ _TOOLS: list[tuple[str, str, dict[str, Any]]] = [
             "properties": {
                 "project_path": {"type": "string"},
                 "request_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+                "workspace": {"type": "string", "description": "Selected conversation workspace."},
             },
             "required": ["project_path", "request_id"],
         },
@@ -1309,12 +1311,13 @@ _TOOLS: list[tuple[str, str, dict[str, Any]]] = [
 ]
 
 
-def _envelope_v3(artifact: Path, sources: list[Path]) -> None:
+def _envelope_v3(artifact: Path, sources: list[Path], root: Path | None) -> None:
     """Write the interchange envelope v3 sidecar beside a sister artifact."""
-    from ._envelope import write_envelope
-    from .workspace import workspace_root
+    from ._envelope import sidecar_path, write_envelope
 
-    write_envelope(artifact, "circuit", sources, workspace_root())
+    assert root is not None
+    workspace_path(sidecar_path(artifact), root)
+    write_envelope(artifact, "circuit", sources, root)
 
 
 def _sim_kind(value: Any) -> sim_thermal.Kind:
@@ -1323,10 +1326,6 @@ def _sim_kind(value: Any) -> sim_thermal.Kind:
     if value not in sim_thermal.KINDS:
         raise ValueError(f"kind must be one of {', '.join(sim_thermal.KINDS)}")
     return value
-
-
-def _workspace_arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    return _workspace_arguments_from_args(name, arguments, _TOOLS)
 
 
 def _rewrite_text_block_images(text: str, image_dir: Path, counter: list[int]) -> str:
@@ -1428,7 +1427,7 @@ def tool_specs() -> list[Tool]:
         Tool(
             name=name,
             description=description,
-            input_schema=schema,
+            input_schema=(workspace_schema(schema) if name in _SCOPED_WORKSPACE_TOOLS else schema),
             annotations=_ANNOTATIONS[name],
         )
         for name, description, schema in _TOOLS
@@ -1438,7 +1437,9 @@ def tool_specs() -> list[Tool]:
 _MAX_VISION_IMAGES = 8
 
 
-def _model_tool(name: str, args: dict[str, Any]) -> tuple[Any, list[Path]] | None:
+def _model_tool(
+    name: str, args: dict[str, Any], root: Path | None = None
+) -> tuple[Any, list[Path]] | None:
     if name not in {"circuit_model_generate", "circuit_model_inspect"}:
         return None
     spec_path = Path(str(args["part_spec_path"]))
@@ -1451,6 +1452,7 @@ def _model_tool(name: str, args: dict[str, Any]) -> tuple[Any, list[Path]] | Non
             spec_path,
             _optional_string(args.get("output_path")),
             "model-generation",
+            root,
         )
     else:
         model_path = Path(str(args["model_path"]))
@@ -1464,13 +1466,16 @@ def _model_tool(name: str, args: dict[str, Any]) -> tuple[Any, list[Path]] | Non
             model_path,
             _optional_string(args.get("output_path")),
             "inspection",
+            root,
         )
     report_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
     return result, []
 
 
-def _authoring_tool(name: str, args: dict[str, Any]) -> tuple[Any, list[Path]] | None:
-    model_result = _model_tool(name, args)
+def _authoring_tool(
+    name: str, args: dict[str, Any], root: Path | None = None
+) -> tuple[Any, list[Path]] | None:
+    model_result = _model_tool(name, args, root)
     if model_result is not None:
         return model_result
     if name == "circuit_vision_read":
@@ -1730,7 +1735,7 @@ def _record_writer_output(
     }
 
 
-def _part_build_tool(name: str, args: dict[str, Any]) -> Any:
+def _part_build_tool(name: str, args: dict[str, Any], root: Path | None = None) -> Any:
     if name == "circuit_datasheet_revision_check":
         spec_path = Path(str(args["part_spec_path"]))
         spec = partspec.load_part_spec(spec_path)
@@ -1743,6 +1748,7 @@ def _part_build_tool(name: str, args: dict[str, Any]) -> Any:
             spec_path,
             _optional_string(args.get("output_path")),
             "datasheet-revision-check",
+            root,
         )
         output.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
         return result
@@ -1900,6 +1906,7 @@ def _part_build_tool(name: str, args: dict[str, Any]) -> Any:
             spec_path,
             _optional_string(args.get("output_path")),
             "land-pattern",
+            root,
         )
         output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
@@ -1945,6 +1952,7 @@ def _part_build_tool(name: str, args: dict[str, Any]) -> Any:
             spec_path,
             _optional_string(args.get("output_path")),
             "library-candidates",
+            root,
         )
         output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
@@ -1975,9 +1983,7 @@ def _part_build_tool(name: str, args: dict[str, Any]) -> Any:
             replace=args.get("replace") is True,
         )
         output = _output_path(
-            library_dir.parent / f"{args['nickname']}.json",
-            None,
-            "library-import",
+            library_dir.parent / f"{args['nickname']}.json", None, "library-import", root=root
         )
         output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
@@ -2030,23 +2036,22 @@ def _part_build_tool(name: str, args: dict[str, Any]) -> Any:
             derived_from=cast(list[str], args.get("derived_from", [])),
         )
         output = _output_path(
-            library_dir.parent / "library.json",
-            None,
-            "library-record",
+            library_dir.parent / "library.json", None, "library-record", root=root
         )
         output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
     raise ValueError(f"unsupported part build tool: {name}")
 
 
-def _library_metrics_tool(name: str, args: dict[str, Any]) -> Any:
+def _library_metrics_tool(name: str, args: dict[str, Any], root: Path | None) -> Any:
     if name == "circuit_library_metrics":
         project_path = Path(str(args["project_path"]))
-        result = libmetrics.compute_metrics(project_path)
-        output = Path(
+        output = workspace_path(
             _optional_string(args.get("output_path"))
-            or (project_path / "library" / "library-metrics.json")
+            or (project_path / "library" / "library-metrics.json"),
+            root,
         )
+        result = libmetrics.compute_metrics(project_path)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
@@ -2066,7 +2071,7 @@ def _library_metrics_tool(name: str, args: dict[str, Any]) -> Any:
             symbol_name=str(args["symbol_name"]),
             footprint_path=Path(str(args["footprint_path"])),
             model_path=Path(str(args["model_path"])),
-            work_dir=project_path / "library" / "mutation-work",
+            work_dir=workspace_path(project_path / "library" / "mutation-work", root),
             run_export_oracle=bool(args.get("run_export_oracle", True)),
             density=cast(mutation.Density, density_value),
             seed=int(args.get("seed", 0)),
@@ -2099,7 +2104,7 @@ def _pin_source_inputs(args: dict[str, Any]) -> list[PinSourceInput] | None:
     return [PinSourceInput.model_validate(cast(dict[str, object], item)) for item in source_values]
 
 
-_RECORD_TOOLS: dict[str, Callable[[dict[str, Any]], Any]] = {
+_RECORD_TOOLS: dict[str, Callable[[dict[str, Any], Path], Any]] = {
     "circuit_record_decision": records.record_decision,
     "circuit_record_impression": records.record_impression,
     "circuit_record_vision_review": records.record_vision_review,
@@ -2107,16 +2112,32 @@ _RECORD_TOOLS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "circuit_record_insight": records.record_insight,
     "circuit_record_song_receipt": records.record_song_receipt,
     "circuit_record_read": records.record_read,
-    "circuit_records_status": lambda _payload: records.records_summary(),
-    "circuit_records_digest": lambda _payload: records.records_digest(),
+    "circuit_records_status": lambda _payload, root: records.records_summary(root),
+    "circuit_records_digest": lambda _payload, root: records.records_digest(root),
     "circuit_records_search": records.records_search,
 }
+_LIAISON_TOOLS = {"circuit_ux_inbox", "circuit_ux_respond"}
+_HANDOFF_TOOLS = {
+    "circuit_sim_thermal_request",
+    "circuit_sim_thermal_check",
+    "circuit_connectivity_export",
+    "circuit_board_geometry_export",
+    "circuit_firmware_export",
+    "circuit_firmware_check",
+}
+_SCOPED_WORKSPACE_TOOLS = (
+    set(_RECORD_TOOLS)
+    | _LIAISON_TOOLS
+    | _HANDOFF_TOOLS
+    | {
+        name
+        for name, annotation in _ANNOTATIONS.items()
+        if not annotation.read_only_hint and name != "circuit_api_server_stop"
+    }
+)
 
 
-async def call_tool(
-    ctx: ServerRequestContext | None, params: CallToolRequestParams
-) -> CallToolResult:
-    name, arguments = params.name, params.arguments or {}
+def _validate_arguments(name: str, arguments: dict[str, Any]) -> str | None:
     spec = next((tool for tool in tool_specs() if tool.name == name), None)
     if spec is not None:
         errors = sorted(
@@ -2129,17 +2150,41 @@ async def call_tool(
             first = errors[0]
             key = ".".join(str(part) for part in first.absolute_path)
             message = first.message if not key else f"'{key}': {first.message}"
-            return CallToolResult(
-                content=_with_image_metadata(
-                    [TextContent(type="text", text=f"Input validation error: {message}")]
-                ),
-                is_error=True,
-            )
+            return f"Input validation error: {message}"
+    return None
+
+
+def _tool_arguments(name: str, arguments: dict[str, Any]) -> tuple[Path | None, dict[str, Any]]:
+    root = (
+        selected_workspace(arguments.get("workspace"))
+        if name in _SCOPED_WORKSPACE_TOOLS
+        or (name == "circuit_human_request_status" and "workspace" in arguments)
+        else None
+    )
+    raw = {key: value for key, value in arguments.items() if key != "workspace"}
+    args = _workspace_arguments_from_args(name, raw, _TOOLS, root)
+    if root is not None:
+        for key, value in args.items():
+            if key in {"out_dir", "output_dir", "library_dir"} and isinstance(value, str) and value:
+                reject_symlinks(Path(value))
+    return root, args
+
+
+async def call_tool(
+    ctx: ServerRequestContext | None, params: CallToolRequestParams
+) -> CallToolResult:
+    name, arguments = params.name, params.arguments or {}
+    error = _validate_arguments(name, arguments)
+    if error is not None:
+        return CallToolResult(
+            content=_with_image_metadata([TextContent(type="text", text=error)]),
+            is_error=True,
+        )
     image_paths: list[Path] = []
     result: Any = None
     try:
-        args = _workspace_arguments(name, arguments or {})
-        authoring_result = _authoring_tool(name, args)
+        root, args = _tool_arguments(name, arguments)
+        authoring_result = _authoring_tool(name, args, root)
         if authoring_result is not None:
             result, image_paths = authoring_result
         elif name == "circuit_api_server_start":
@@ -2168,6 +2213,7 @@ async def call_tool(
                 brief_path,
                 _optional_string(args.get("output_path")),
                 "intake",
+                root,
             )
             output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         elif name == "circuit_brief_library_check":
@@ -2180,26 +2226,27 @@ async def call_tool(
                 brief_path,
                 _optional_string(args.get("output_path")),
                 "libraries",
+                root,
             )
             output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         elif name == "circuit_netlist_export":
             source = Path(str(args["schematic_path"]))
             result = str(
                 kicad_cli.export_netlist(
-                    source, _netlist_path(source, _optional_string(args.get("output_path")))
+                    source, _netlist_path(source, _optional_string(args.get("output_path")), root)
                 )
             )
         elif name == "circuit_connectivity_check":
             brief_path = Path(str(args["brief_path"]))
             source = Path(str(args["schematic_path"]))
-            netlist_path = kicad_cli.export_netlist(source, _netlist_path(source, None))
+            netlist_path = kicad_cli.export_netlist(source, _netlist_path(source, None, root))
             connectivity_report = netlist.check_connectivity(
                 brief.load_brief(brief_path),
                 netlist.parse_netlist(netlist_path),
                 brief_path=brief_path,
                 netlist_path=netlist_path,
             )
-            output = _output_path(source, args.get("output_path"), "connectivity")
+            output = _output_path(source, args.get("output_path"), "connectivity", root=root)
             output.write_text(connectivity_report.model_dump_json(indent=2), encoding="utf-8")
             result = connectivity_report
         elif name == "circuit_connectivity_export":
@@ -2214,10 +2261,11 @@ async def call_tool(
                 brief_path,
                 _optional_string(args.get("output_path")),
                 "connectivity-source",
+                root,
             )
             connectivity.write_connectivity(design, output, parsed_netlist)
             netlist_arg = [Path(str(args["netlist_path"]))] if args.get("netlist_path") else []
-            _envelope_v3(output, [brief_path, *netlist_arg])
+            _envelope_v3(output, [brief_path, *netlist_arg], root)
             payload = connectivity.connectivity_source(design, parsed_netlist)
             result = connectivity.connectivity_result(design, payload, str(output))
         elif name == "circuit_board_geometry_export":
@@ -2229,44 +2277,50 @@ async def call_tool(
             except ValidationError as exc:
                 raise ValueError("part_specs must map footprint references to spec paths") from exc
             step_value = _optional_string(args.get("step_path"))
+            sources = {ref: workspace_path(path, root) for ref, path in spec_paths.items()}
             geometry = board_geometry.board_geometry(
                 pcb_path,
-                {ref: Path(path) for ref, path in spec_paths.items()},
+                sources,
                 Path(step_value) if step_value else None,
             )
             output = _output_path(
-                pcb_path, _optional_string(args.get("output_path")), "board-geometry"
+                pcb_path, _optional_string(args.get("output_path")), "board-geometry", root
             )
+            if args.get("idf") and geometry.verdict == "pass":
+                stem = output.name.removesuffix(".json").removesuffix(".board-geometry")
+                for suffix in ("emn", "emp"):
+                    workspace_path(output.with_name(f"{stem}.{suffix}"), root)
             written = board_geometry.write_board_geometry(
                 geometry, output, design=pcb_path.stem, idf=bool(args.get("idf"))
             )
             step_arg = [Path(step_value)] if step_value else []
-            _envelope_v3(output, [pcb_path, *map(Path, spec_paths.values()), *step_arg])
+            _envelope_v3(output, [pcb_path, *sources.values(), *step_arg], root)
             result = board_geometry.board_geometry_result(geometry, written)
         elif name == "circuit_sim_thermal_request":
-            from .workspace import workspace_path, workspace_root
-
-            brief_path = workspace_path(str(args["brief_path"]))
+            brief_path = Path(str(args["brief_path"]))
             out_value = _optional_string(args.get("out_dir"))
-            out_dir = workspace_path(out_value) if out_value else brief_path.parent
+            out_dir = Path(out_value) if out_value else brief_path.parent
+            design = brief.load_brief(brief_path)
+            kind = _sim_kind(args.get("kind"))
+            for suffix in ("sim.json", "sim-request.json"):
+                workspace_path(out_dir / f"{design.name}.{kind}.{suffix}", root)
             result = sim_thermal.write_sim_request(
-                brief.load_brief(brief_path),
+                design,
                 out_dir,
-                root=workspace_root(),
-                kind=_sim_kind(args.get("kind")),
+                root=root,
+                kind=kind,
             )
-            _envelope_v3(Path(str(result["request"])), [brief_path])
+            _envelope_v3(Path(str(result["request"])), [brief_path], root)
         elif name == "circuit_sim_thermal_check":
-            from .workspace import workspace_path, workspace_root
-
-            brief_path = workspace_path(str(args["brief_path"]))
+            assert root is not None
+            brief_path = Path(str(args["brief_path"]))
             design = brief.load_brief(brief_path)
             kind = _sim_kind(args.get("kind"))
             response = sim_thermal.resolve_response(design, brief_path.parent, kind)
             result = sim_thermal.thermal_check(
                 design,
-                workspace_path(response) if response is not None else None,
-                workspace_root(),
+                workspace_path(response, root) if response is not None else None,
+                root,
                 kind,
             )
         elif name in ("circuit_firmware_export", "circuit_firmware_check"):
@@ -2281,10 +2335,10 @@ async def call_tool(
             )
             if name == "circuit_firmware_export":
                 output = _output_path(
-                    brief_path, _optional_string(args.get("output_path")), "firmware"
+                    brief_path, _optional_string(args.get("output_path")), "firmware", root
                 )
                 firmware.write_firmware_connectivity(firmware_payload, output)
-                _envelope_v3(output, [brief_path, *([netlist_file] if netlist_file else [])])
+                _envelope_v3(output, [brief_path, *([netlist_file] if netlist_file else [])], root)
                 result = {
                     "verdict": "pass",
                     "design": firmware_payload.design,
@@ -2299,9 +2353,13 @@ async def call_tool(
                     firmware.load_pinmap(pinmap_path),
                     firmware.sha256_file(pinmap_path),
                     pinmap_path,
+                    root=root,
                 )
                 output = _output_path(
-                    brief_path, _optional_string(args.get("output_path")), "firmware-check"
+                    brief_path,
+                    _optional_string(args.get("output_path")),
+                    "firmware-check",
+                    root,
                 )
                 output.write_text(firmware_report.model_dump_json(indent=2), encoding="utf-8")
                 result = firmware_report
@@ -2315,6 +2373,9 @@ async def call_tool(
             brief_path = Path(str(args["brief_path"]))
             schematic = Path(str(args["schematic_path"]))
             board = Path(str(args["board_path"]))
+            output = _output_path(
+                schematic, _optional_string(args.get("output_path")), "design-report", root
+            )
             reports = schematic.parent / "circuit-reports"
             connectivity_path = reports / f"{schematic.stem}.connectivity.json"
             sch_lint_path = reports / f"{schematic.stem}.sch_lint.json"
@@ -2363,16 +2424,11 @@ async def call_tool(
                 jobset_consistent=_jobset_consistent(jobset, erc_report, drc_report),
                 diffs=_collect_diffs(reports_dirs),
             )
-            output = (
-                Path(str(args["output_path"]))
-                if args.get("output_path")
-                else reports / f"{schematic.stem}.design-report.json"
-            )
             report.write_report(result, output)
         elif name == "circuit_sch_lint":
             source = Path(str(args["schematic_path"]))
             result = sch_lint.lint_file(
-                source, _output_path(source, args.get("output_path"), "sch_lint")
+                source, _output_path(source, args.get("output_path"), "sch_lint", root=root)
             )
         elif name == "circuit_fit_sheet":
             source = Path(str(args["schematic_path"]))
@@ -2384,10 +2440,14 @@ async def call_tool(
             result = {"clamped": len(moves), "items": moves}
         elif name == "circuit_erc":
             source = Path(str(args["schematic_path"]))
-            result = kicad_cli.erc(source, _output_path(source, args.get("output_path"), "erc"))
+            result = kicad_cli.erc(
+                source, _output_path(source, args.get("output_path"), "erc", root=root)
+            )
         elif name == "circuit_drc":
             source = Path(str(args["board_path"]))
-            result = kicad_cli.drc(source, _output_path(source, args.get("output_path"), "drc"))
+            result = kicad_cli.drc(
+                source, _output_path(source, args.get("output_path"), "drc", root=root)
+            )
         elif name == "circuit_render":
             render_kind = str(args.get("kind", "board3d"))
             if render_kind == "board3d":
@@ -2478,7 +2538,7 @@ async def call_tool(
                 Path(str(args["output_dir"])),
                 Path(str(jobset_arg)) if isinstance(jobset_arg, str) else None,
             )
-            record = _output_path(project, None, "jobset")
+            record = _output_path(project, None, "jobset", root=root)
             record.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         elif name == "circuit_export":
             export_kind = cast(
@@ -2531,7 +2591,7 @@ async def call_tool(
             }
             image_paths = images
         elif name in _PART_BUILD_TOOL_NAMES:
-            result = _part_build_tool(name, args)
+            result = _part_build_tool(name, args, root)
         elif name == "circuit_library_verify":
             spec_path = Path(str(args["part_spec_path"]))
             spec = partspec.load_part_spec(spec_path)
@@ -2564,6 +2624,7 @@ async def call_tool(
                 spec_path,
                 _optional_string(args.get("output_path")),
                 "library-verification",
+                root,
             )
             result = libverify.verify_library_part(
                 spec,
@@ -2648,7 +2709,8 @@ async def call_tool(
                     context="circuit_library_review_packet",
                 ),
             )
-            output_dir = Path(str(args.get("out_dir") or (library_dir / "reviews")))
+            output_dir = workspace_path(args.get("out_dir") or (library_dir / "reviews"), root)
+            reject_symlinks(output_dir)
             result = libreview.build_review_packet(
                 spec_path,
                 symbol_lib=Path(str(args["symbol_lib_path"])),
@@ -2670,6 +2732,7 @@ async def call_tool(
                 spec_path,
                 _optional_string(args.get("output_path")),
                 "library-review-packet",
+                root,
             )
             output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         elif name == "circuit_library_review_status":
@@ -2723,6 +2786,7 @@ async def call_tool(
                 spec_path,
                 _optional_string(args.get("output_path")),
                 "library-review-status",
+                root,
             )
             output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         elif name == "circuit_library_review_apply":
@@ -2768,10 +2832,11 @@ async def call_tool(
                 spec_path,
                 _optional_string(args.get("output_path")),
                 "library-review-apply",
+                root,
             )
             output.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         elif name in {"circuit_library_metrics", "circuit_mutation_report"}:
-            result = _library_metrics_tool(name, args)
+            result = _library_metrics_tool(name, args, root)
         elif name == "circuit_konnect_call":
             konnect_arguments = args.get("arguments")
             ops = args.get("ops")
@@ -2786,6 +2851,7 @@ async def call_tool(
                     {},
                     socket_url,
                     ops=cast(list[dict[str, Any]], ops),
+                    root=root,
                     rewrite_text_block_images=_rewrite_text_block_images,
                     rewrite_base64_images=_rewrite_base64_images,
                 )
@@ -2798,15 +2864,22 @@ async def call_tool(
                 if isinstance(konnect_arguments, dict)
                 else {},
                 socket_url,
+                root=root,
                 rewrite_text_block_images=_rewrite_text_block_images,
                 rewrite_base64_images=_rewrite_base64_images,
             )
         elif name in _RECORD_TOOLS:
-            result = _RECORD_TOOLS[name](arguments or {})
-        elif name == "circuit_ux_inbox":
-            result = liaison.ux_inbox()
-        elif name == "circuit_ux_respond":
-            result = liaison.ux_respond(arguments or {})
+            scoped = dict(arguments)
+            root = selected_workspace(scoped.pop("workspace", None))
+            result = _RECORD_TOOLS[name](scoped, root)
+        elif name in _LIAISON_TOOLS:
+            scoped = dict(arguments)
+            root = selected_workspace(scoped.pop("workspace", None))
+            result = (
+                liaison.ux_inbox(root)
+                if name == "circuit_ux_inbox"
+                else liaison.ux_respond(scoped, root)
+            )
         elif name == "circuit_kicad_version":
             result = kicad_cli.version()
         else:

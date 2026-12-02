@@ -3,12 +3,10 @@
 
 OpenHands Agent Canvas resolves a conversation's agent from
 ``~/.openhands/agent-profiles/<name>.json`` (schema_version 3,
-``OpenHandsAgentProfile``). A scoped profile gives a design session the
-least-privilege surface VibeBB expects: only this plugin's MCP server, no
-secrets, and the ``vibebb-author`` lane as the writing model. This hook
-writes ``vibebb-<plugin>.json`` when — and only when — it is absent, so
-operators can edit routing, condenser, verification, or model routing
-fields afterwards without the hook overwriting their choices.
+``OpenHandsAgentProfile``). Profiles use the ``vibebb-author`` lane and
+do not select persisted MCP servers. Attached plugins supply their MCP
+servers separately, after profile resolution. Existing VibeBB profiles
+are migrated without changing other server references or routing fields.
 
 Fields deliberately left at defaults/not set:
 
@@ -25,8 +23,7 @@ Fields deliberately left at defaults/not set:
 - ``condenser``/``tool_concurrency_limit``: model defaults; operators may
   tune them for long design sessions.
 
-Advisory only: reads nothing but the plugin path, writes absent files,
-prints a JSON finding, always exits 0.
+Advisory only: prints a JSON finding and always exits 0.
 """
 
 from __future__ import annotations
@@ -38,10 +35,17 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+from typing import cast
 
 _SCHEMA_VERSION = 3
-_SUFFIX = (
+_LEGACY_SUFFIX = (
     "This profile scopes to the VibeBB {name} plugin. Deterministic gates "
+    "are the only verdict authority; generated artifacts under out/ are "
+    "read-only — change design inputs and regenerate instead of editing "
+    "them by hand."
+)
+_SUFFIX = (
+    "This profile is for the VibeBB {name} role. Deterministic gates "
     "are the only verdict authority; generated artifacts under out/ are "
     "read-only — change design inputs and regenerate instead of editing "
     "them by hand."
@@ -69,10 +73,31 @@ def _profile(plugin_name: str) -> dict[str, object]:
         "revision": 0,
         "agent_kind": "openhands",
         "llm_profile_ref": "vibebb-author",
-        "mcp_server_refs": [plugin_name],
+        "mcp_server_refs": [],
         "secret_refs": [],
         "system_message_suffix": _SUFFIX.format(name=plugin_name),
     }
+
+
+def _migrate_profile(path: Path, plugin_name: str) -> bool:
+    raw: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        return False
+    profile = cast(dict[str, object], raw)
+    if (
+        profile.get("schema_version") != _SCHEMA_VERSION
+        or profile.get("name") != f"vibebb-{plugin_name}"
+        or profile.get("agent_kind") != "openhands"
+    ):
+        return False
+    refs = profile.get("mcp_server_refs")
+    if not isinstance(refs, list) or plugin_name not in refs:
+        return False
+    profile["mcp_server_refs"] = [ref for ref in cast(list[object], refs) if ref != plugin_name]
+    if profile.get("system_message_suffix") == _LEGACY_SUFFIX.format(name=plugin_name):
+        profile["system_message_suffix"] = _SUFFIX.format(name=plugin_name)
+    _atomic_write(path, json.dumps(profile, indent=2) + "\n")
+    return True
 
 
 def main() -> int:
@@ -81,16 +106,21 @@ def main() -> int:
     dest = store / f"vibebb-{plugin_name}.json"
     findings: list[str] = []
     provisioned = False
+    migrated = False
 
-    if dest.is_file():
-        findings.append(f"vibebb-{plugin_name} already present")
-    else:
-        try:
+    try:
+        if dest.is_file():
+            migrated = _migrate_profile(dest, plugin_name)
+            if migrated:
+                findings.append(f"migrated vibebb-{plugin_name}")
+            else:
+                findings.append(f"vibebb-{plugin_name} already present")
+        else:
             _atomic_write(dest, json.dumps(_profile(plugin_name), indent=2) + "\n")
             provisioned = True
             findings.append(f"provisioned vibebb-{plugin_name}")
-        except OSError as exc:
-            findings.append(f"could not write {dest}: {exc}")
+    except (OSError, ValueError) as exc:
+        findings.append(f"could not update {dest}: {exc}")
 
     print(
         json.dumps(
@@ -98,6 +128,7 @@ def main() -> int:
                 "hook": "ensure-agent-profiles",
                 "profile": f"vibebb-{plugin_name}",
                 "provisioned": provisioned,
+                "migrated": migrated,
                 "findings": findings,
             }
         )

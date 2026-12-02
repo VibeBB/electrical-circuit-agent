@@ -623,6 +623,21 @@ def problems_for(
     return problems, warnings
 
 
+def _claim_stop_denial(root: Path, payload: dict[str, Any]) -> bool:
+    session_id = str(payload.get("session_id") or "default")
+    key = hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+    directory = root / "observations" / ".vrp-stop" / key
+    directory.mkdir(parents=True, exist_ok=True)
+    for attempt in range(DEFAULT_MAX_STOP_DENIALS):
+        marker = directory / str(attempt)
+        try:
+            marker.touch(exist_ok=False, mode=0o600)
+        except FileExistsError:
+            continue
+        return True
+    return False
+
+
 def stop(payload: dict[str, Any], policy: dict[str, Any], root: Path) -> int:
     records_dir = root / str(policy["records_dir"])
     marker_path = _marker_path(records_dir, payload)
@@ -636,7 +651,7 @@ def stop(payload: dict[str, Any], policy: dict[str, Any], root: Path) -> int:
         warnings.append("session-start marker was missing; prior record scope is unknown")
     limit = max(0, int(policy.get("max_stop_denials", DEFAULT_MAX_STOP_DENIALS)))
     denials = int(marker.get("denials") or 0)
-    deny = bool(problems) and denials < limit
+    deny = bool(problems) and denials < limit and _claim_stop_denial(root, payload)
     if deny:
         denials += 1
         marker["denials"] = denials
@@ -678,7 +693,7 @@ def stop(payload: dict[str, Any], policy: dict[str, Any], root: Path) -> int:
         return 2
     message = (
         f"[{policy['plugin']}] VibeBB Record Protocol "
-        f"still unmet after {limit} refusals;"
+        "still unmet; no further Stop refusals are available for this session;"
         f" finishing with gaps recorded in {policy['records_dir']}/records-status.json."
         f" Tell the user exactly which records are missing:\n{body}"
     )
