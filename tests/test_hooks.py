@@ -416,6 +416,21 @@ def test_protect_allows_sister_response_edits_and_reads(tmp_path: Path) -> None:
             assert result.returncode == 0, result.stderr
 
 
+def test_protect_keeps_existing_circuit_response_owned(tmp_path: Path) -> None:
+    liaison = tmp_path / "liaison"
+    liaison.mkdir()
+    (liaison / "work.ux-request.json").write_text('{"target_agent": "wire"}', encoding="utf-8")
+    (liaison / "work.ux-response.json").write_text('{"responder": "circuit"}', encoding="utf-8")
+    result = _run_protect_hook(
+        {
+            "working_dir": str(tmp_path),
+            "tool_name": "file_editor",
+            "tool_input": {"command": "str_replace", "path": "liaison/work.ux-response.json"},
+        }
+    )
+    assert result.returncode == 2
+
+
 def test_protect_allows_record_reads_and_request_writes() -> None:
     for payload in (
         {

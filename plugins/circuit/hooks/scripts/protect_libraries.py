@@ -281,8 +281,8 @@ def _owns_liaison_response(value: str, root: Path) -> bool:
         return False
     stem = path.name.removesuffix(".ux-response.json")
     for candidate, field in (
-        (path.with_name(f"{stem}.ux-request.json"), "target_agent"),
         (path, "responder"),
+        (path.with_name(f"{stem}.ux-request.json"), "target_agent"),
     ):
         try:
             candidate = (root / candidate).resolve()
