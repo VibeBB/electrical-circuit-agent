@@ -178,6 +178,18 @@ def _workspace_arguments(
             normalized[key] = _workspace_path_argument(
                 name, key, value, required_paths, arguments, root
             )
+        elif key == "part_specs" and isinstance(value, dict):
+            normalized[key] = {
+                ref: _workspace_path_argument(name, "part_spec_path", path, set(), arguments, root)
+                for ref, path in cast(dict[str, Any], value).items()
+            }
+        elif key == "pin_sources" and isinstance(value, list):
+            normalized[key] = [
+                _workspace_arguments(name, cast(dict[str, Any], item), tools, root)
+                if isinstance(item, dict)
+                else item
+                for item in cast(list[Any], value)
+            ]
         elif name == "circuit_konnect_call" and key == "ops" and isinstance(value, list):
             ops: list[Any] = []
             for item in cast(list[Any], value):

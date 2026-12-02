@@ -114,7 +114,7 @@ paths and generated files are scoped to that directory.
 | Tool | Access | Inline image | Purpose | Inputs |
 |---|---|---|---|---|
 | `circuit_human_request_create` | rw | no | Create an immutable, hash-bound HumanRequest and Markdown packet | project_path*, request*, confidential |
-| `circuit_human_request_status` | ro | no | Load a HumanRequest and report its trusted user responses | project_path*, request_id* |
+| `circuit_human_request_status` | ro | no | Load a HumanRequest and report its trusted user responses | project_path*, request_id*, workspace |
 
 ## Records (VRP) & liaison (SLP)
 

@@ -1030,6 +1030,7 @@ _TOOLS: list[tuple[str, str, dict[str, Any]]] = [
             "properties": {
                 "project_path": {"type": "string"},
                 "request_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+                "workspace": {"type": "string", "description": "Selected conversation workspace."},
             },
             "required": ["project_path", "request_id"],
         },
@@ -2155,7 +2156,10 @@ def _validate_arguments(name: str, arguments: dict[str, Any]) -> str | None:
 
 def _tool_arguments(name: str, arguments: dict[str, Any]) -> tuple[Path | None, dict[str, Any]]:
     root = (
-        selected_workspace(arguments.get("workspace")) if name in _SCOPED_WORKSPACE_TOOLS else None
+        selected_workspace(arguments.get("workspace"))
+        if name in _SCOPED_WORKSPACE_TOOLS
+        or (name == "circuit_human_request_status" and "workspace" in arguments)
+        else None
     )
     raw = {key: value for key, value in arguments.items() if key != "workspace"}
     args = _workspace_arguments_from_args(name, raw, _TOOLS, root)
@@ -2349,6 +2353,7 @@ async def call_tool(
                     firmware.load_pinmap(pinmap_path),
                     firmware.sha256_file(pinmap_path),
                     pinmap_path,
+                    root=root,
                 )
                 output = _output_path(
                     brief_path,

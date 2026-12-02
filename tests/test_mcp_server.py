@@ -640,7 +640,11 @@ def test_human_request_mcp_create_and_status(
 
         status = await _call_tool(
             "circuit_human_request_status",
-            {"project_path": str(tmp_path), "request_id": created_value["request_id"]},
+            {
+                "workspace": str(tmp_path),
+                "project_path": ".",
+                "request_id": created_value["request_id"],
+            },
         )
         assert status.is_error is False
         status_value = json.loads(cast(TextContent, status.content[0]).text)
@@ -648,6 +652,19 @@ def test_human_request_mcp_create_and_status(
         assert status_value["responses"] == []
 
     asyncio.run(exercise())
+
+
+def test_nested_input_paths_use_selected_workspace(tmp_path: Path) -> None:
+    from circuit.mcp_args import _workspace_arguments
+
+    actual = _workspace_arguments(
+        "circuit_library_verify",
+        {"part_specs": {"J1": "connector.json"}, "pin_sources": [{"path": "source.ibs"}]},
+        [],
+        tmp_path,
+    )
+    assert actual["part_specs"] == {"J1": str(tmp_path / "connector.json")}
+    assert actual["pin_sources"] == [{"path": str(tmp_path / "source.ibs")}]
 
 
 def test_corpus_score_mcp_dispatch_and_lane_refusal(

@@ -43,6 +43,7 @@ def test_mcp_firmware_handoff_uses_selected_workspace(
     (root / "brief.json").write_bytes(BRIEF.read_bytes())
     (root / "board.net").write_bytes(NETLIST.read_bytes())
     (root / "pinmap.json").write_text(json.dumps(_pinmap()), encoding="utf-8")
+    write_envelope(root / "pinmap.json", "firmware", [root / "brief.json"], root)
     args = {"workspace": str(root), "brief_path": "brief.json"}
     if with_netlist:
         args["netlist_path"] = "board.net"
@@ -60,6 +61,10 @@ def test_mcp_firmware_handoff_uses_selected_workspace(
     )
     assert not call("circuit_firmware_check", pinmap_path="pinmap.json")
     assert (root / "circuit-reports/brief.firmware-check.json").is_file()
+    report = json.loads(
+        (root / "circuit-reports/brief.firmware-check.json").read_text(encoding="utf-8")
+    )
+    assert not any("provenance" in problem for problem in report["problems"])
     assert not (tmp_path / "circuit-reports").exists()
 
 
