@@ -1,7 +1,7 @@
 ---
 name: circuit-brief-rules
 description: Path rule — design-brief and intake contract reminders injected whenever a *.brief.json or *.intake.json file is touched.
-version: 1.2.2
+version: 1.3.0
 license: BSD-3-Clause
 paths:
   - "**/*.brief.json"
