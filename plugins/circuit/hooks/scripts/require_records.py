@@ -626,8 +626,12 @@ def problems_for(
 def _claim_stop_denial(root: Path, payload: dict[str, Any]) -> bool:
     session_id = str(payload.get("session_id") or "default")
     key = hashlib.sha256(session_id.encode("utf-8")).hexdigest()
-    directory = root / "observations" / ".vrp-stop" / key
-    directory.mkdir(parents=True, exist_ok=True)
+    directory = root
+    for component in ("observations", ".vrp-stop", key):
+        directory = directory / component
+        if directory.is_symlink():
+            return False
+        directory.mkdir(exist_ok=True)
     for attempt in range(DEFAULT_MAX_STOP_DENIALS):
         marker = directory / str(attempt)
         try:
