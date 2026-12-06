@@ -11,8 +11,8 @@ dependencies = [
     "cadquery-ocp-novtk==8.0.1.0.0",
     "jsonschema>=4",
     "mcp>=2",
-    "openhands-sdk==1.65.0",
-    "openhands-tools==1.65.0",
+    "openhands-sdk==1.66.0",
+    "openhands-tools==1.66.0",
 ]
 
 [dependency-groups]
@@ -33,7 +33,7 @@ build-backend = "hatchling.build"
 packages = ["src/circuit"]
 
 [tool.uv]
-required-version = "==0.13.10"
+required-version = "==0.13.13"
 
 [tool.ruff]
 line-length = 100

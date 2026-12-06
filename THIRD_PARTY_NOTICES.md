@@ -23,9 +23,9 @@ legal advice.
 - License: GPL-3.0-or-later
 - Source: <https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/>
 - Package: `kicad-nightly`
-- Version: `202611281141+54914b100d~190~ubuntu26.04.1`
-- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202611281141+54914b100d~190~ubuntu26.04.1_amd64.deb)
-- Package SHA-256: `c4b461a3040e580d6939bb9c05996bc2175e0d1cece2f97666a837a701f1a861`
+- Version: `202612051136+27bc615206~190~ubuntu26.04.1`
+- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612051136+27bc615206~190~ubuntu26.04.1_amd64.deb)
+- Package SHA-256: `5eceb539edbf1a715ae8c51208589fd1524576e714231bbafa6140023a319ad5`
 - Executable: `/usr/lib/kicad-nightly/bin/kicad-cli`
 
 ## KiCad official symbol / footprint libraries
@@ -37,8 +37,8 @@ legal advice.
   waives Section 3 of CC-BY-SA.
 - Packages: `kicad-nightly-symbols`, `kicad-nightly-footprints`
 - Versions:
-  - symbols `202611250806+eaf473e70~12~ubuntu26.04.1`
-  - footprints `202611280822+359d578ab~14~ubuntu26.04.1`
+  - symbols `202612060337+e4491249c~12~ubuntu26.04.1`
+  - footprints `202612031745+eccfd9e53~14~ubuntu26.04.1`
 
 ## KiCad Library Convention checker
 
@@ -66,7 +66,7 @@ legal advice.
 
 - License: CERN-OHL-P-2.0
 - Source: <https://gitlab.com/ohwr/cern-kicad-libs>
-- Commit: `0cc9c655f2cd9ea7b88d458f83bee058932b064e`
+- Commit: `b216eac51b7053d1d0c69794d8248c4e2540f820`
 - Commit date: 2026-11-29 UTC
 - Location: `libraries/cern-kicad-libs`
 - The upstream LICENSE is preserved inside the submodule.
@@ -74,11 +74,11 @@ legal advice.
 ## FreeRouting
 
 - License: GPL-3.0
-- Version: v2.5.0
-- Asset: `freerouting-2.5.0.jar`
-- SHA-256: `f6f51bb02245e8e717f9359bd260cc9c5c0b1bc0acc8b7cb2cd5b8ffeb5de3c7`
-- Source: <https://github.com/freerouting/freerouting/releases/tag/v2.5.0>
-- LICENSE: <https://raw.githubusercontent.com/freerouting/freerouting/v2.5.0/LICENSE>
+- Version: v2.6.0
+- Asset: `freerouting-2.6.0.jar`
+- SHA-256: `a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729`
+- Source: <https://github.com/freerouting/freerouting/releases/tag/v2.6.0>
+- LICENSE: <https://raw.githubusercontent.com/freerouting/freerouting/v2.6.0/LICENSE>
 - Redistribution: the release JAR is placed unmodified at
   `/opt/freerouting/freerouting.jar` and launched by Konnect as a separate
   `java -jar` process. It is not imported or linked into Python.
