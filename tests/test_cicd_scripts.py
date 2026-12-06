@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -34,9 +35,28 @@ from scripts.check_dependency_updates import (
     request,
     version_tuple,
 )
+from scripts.konnect_client import read_mcp_response
 from scripts.measure_image_tools import measure
 from scripts.print_locked_image import locked_image
 from scripts.update_image_digest_lock import update_lock
+
+
+def test_konnect_reads_response_after_notification_in_same_write() -> None:
+    notification = {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+    response: dict[str, object] = {"jsonrpc": "2.0", "id": 5, "result": {}}
+    batch = json.dumps(notification) + "\n" + json.dumps(response) + "\n"
+    with subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import os, sys; os.write(1, sys.argv[1].encode()); sys.stdin.read()",
+            batch,
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as process:
+        assert read_mcp_response(process, 5, 2) == (response, [notification, response])
 
 
 def test_update_and_read_image_lock(tmp_path: Path) -> None:

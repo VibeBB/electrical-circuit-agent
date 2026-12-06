@@ -185,7 +185,7 @@ class UxInboxResult(_Strict):
 
 
 def _liaison_dir(root: Path) -> Path:
-    return root / "liaison"
+    return workspace_path("liaison", root)
 
 
 def _load_request(path: Path) -> UxRequestV2:
@@ -476,7 +476,7 @@ def ux_respond(payload: dict[str, Any], root: Path | None = None) -> UxRespondRe
         records_heads=heads,
         responded_at=datetime.now(UTC),
     )
-    out_path = _liaison_dir(base) / f"{request_id}{RESPONSE_SUFFIX}"
+    out_path = workspace_path(_liaison_dir(base) / f"{request_id}{RESPONSE_SUFFIX}", base)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(response.model_dump_json(indent=2) + "\n", encoding="utf-8")
     return UxRespondResult(

@@ -1,5 +1,74 @@
 # Operations
 
+## 2026-12-06 bundled Node dependency deferrals
+
+The exact audited IDs in the bundled Node block of `.trivyignore`
+expire **2026-12-20**. The affected packages are tar 7.5.16 and 7.5.22, ws 8.21.0, and cross-spawn 7.0.6.
+Source: OpenHands SDK 1.66.0 server image: tar in nodejs-wheel-binaries 24.19.0, ACP Node npm 12.2.2 and code-server 4.145.0; ws and cross-spawn in code-server.
+
+The tar fixes require 7.5.24, 8.0.0, or 8.0.2 depending on the ID.
+Forcing tar 8 into npm is incompatible. The ws and cross-spawn fixed lines are 8.23.0 and 7.1.1; code-server 4.146.0 still includes affected copies.
+Track https://github.com/OpenHands/software-agent-sdk/releases and https://github.com/coder/code-server/releases.
+Re-scan on an upstream release or by the expiration date, whichever
+comes first, and remove these entries once a compatible bundle clears
+the findings. This does not change npm internals or the remaining gate.
+
+## 2026-12-06 tooling update
+
+- KiCad nightly advances from `54914b100d` to `27bc615206`.
+  Adopt ERC traversal, deterministic connectivity, DRC rule lifetime,
+  solder-mask and zone refill fixes through the existing CLI and exports.
+  Interactive router, plotting, GUI and third-party board-import changes
+  do not require plugin options. The symbols (`e4491249c`) and footprints
+  (`eccfd9e53`) update parts without changing the library search path.
+- CERN KiCad libraries advance from `0cc9c655` to `b216eac5`. The six
+  intervening regenerations change library definitions and conversion logs;
+  adopt them as data through the existing pinned submodule.
+- [FreeRouting 2.6.0](https://github.com/freerouting/freerouting/releases/tag/v2.6.0):
+  adopt DSN/SES round-trip, clearance, copper plane, net-tie and headless
+  engine fixes through the existing Konnect integration. Do not enable
+  optional fanout or change the routing defaults or Konnect's CLI arguments.
+
+- Server-image publish remains blocked upstream. SDK 1.66.0 installs npm
+  12.2.2 in ACP Node (bundled tar 7.5.22) and locks
+  nodejs-wheel-binaries 24.19.0 (tar 7.5.16). Its code-server 4.145.0
+  pin is not replaced: the latest 4.146.0 Linux x64 archive still contains
+  tar 7.5.22, ws 8.21.0 alongside 8.23.0, and cross-spawn 7.0.6. The
+  current scan reports fixes at tar 7.5.24 for some advisories and 8.0.2
+  for others, ws 8.23.0 on the 8.x line, and cross-spawn 7.1.1 on the 7.x
+  line. The editor update does not clear the findings. Keep scan policy
+  and npm internals unchanged; recheck the upstream bundles on release.
+
+- [Ubuntu 26.04](https://hub.docker.com/_/ubuntu): refresh the Resolute
+  LTS image from the October 24 base to the November 23 base. Keep the
+  supported LTS release and its package baseline; the official 27.04 tag
+  is the `devel` image, not a stable release.
+
+- [uv 0.13.11](https://github.com/astral-sh/uv/releases/tag/0.13.11),
+  [0.13.12](https://github.com/astral-sh/uv/releases/tag/0.13.12), and
+  [0.13.13](https://github.com/astral-sh/uv/releases/tag/0.13.13): adopt
+  credential selection/redaction, archive extraction, and resolver fixes
+  through the existing required version. Keep preview indexes and lockfile
+  features disabled; no package-index migration or Pyodide build is needed.
+  The managed Python refresh does not change the selected Python minor.
+- [Harden-Runner v2.24.0](https://github.com/step-security/harden-runner/releases/tag/v2.24.0):
+  adopt the network attribution, DNS, and cache-mode fixes without changing
+  network policy or enabling the enterprise Secure Registry.
+- [setup-uv v10.4.1](https://github.com/astral-sh/setup-uv/releases/tag/v10.4.1)
+  and [v10.4.2](https://github.com/astral-sh/setup-uv/releases/tag/v10.4.2):
+  adopt the checksum refresh and version-manifest mirror fix. Keep the current
+  mirror policy and resolve the version from the project pin where configured.
+
+- [Trivy 0.77.0](https://github.com/aquasecurity/trivy/compare/v0.76.2...v0.77.0):
+  adopt containerd image export, Node lockfile parsing, and secret detection
+  fixes through the binary update. Keep existing scanners, severities, and
+  exception handling; the new crypto scanner is not enabled.
+- [OpenHands SDK and tools 1.66.0](https://github.com/OpenHands/software-agent-sdk/releases/tag/v1.66.0):
+  adopt the pause and condensation fixes for SDK conversations, URL-safe
+  Fernet derivation, and fail-closed settings reads in server builds. Existing
+  encrypted tokens retain the same key bytes. Keep the configured models and
+  gateway metadata behavior; this update does not deploy the remote server.
+
 ## SBOM attestations
 
 `publish-circuit-images.yml` generates and attests a package-level SPDX-2.3

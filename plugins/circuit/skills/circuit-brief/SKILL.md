@@ -1,7 +1,7 @@
 ---
 name: circuit-brief
 description: Define and validate a provenance-bound design brief before KiCad authoring.
-version: 1.2.2
+version: 1.3.0
 license: BSD-3-Clause
 triggers:
   - design brief
@@ -41,7 +41,7 @@ carry `housing` plus `rated_current_a`/`rated_voltage_v` (omitted values fall
 back to wire's defaults of 3 A / 250 V). Nets can declare `signal_class`
 (power|ground|signal|analog|data|highspeed|shield — inferred from the name when
 absent), `voltage_v`, and `current_a`. Emit the contract with
-`circuit_connectivity_export` (or
+`circuit_connectivity_export` with the absolute conversation `workspace` (or
 `python3 "$CIRCUIT_PLUGIN/scripts/circuit_launcher.py" connectivity
 --brief <brief.json> --out <name>.connectivity-source.json`); it writes the
 wire `ConnectivitySource` schema and fails closed when a connector has no pins

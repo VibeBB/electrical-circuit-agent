@@ -370,7 +370,12 @@ def test_record_image_observation_watches_every_image_tool() -> None:
     assert "file_editor" in module.OBSERVED_TOOLS
 
 
-def test_protect_denies_record_log_writes() -> None:
+def test_protect_denies_record_log_writes(tmp_path: Path) -> None:
+    liaison = tmp_path / "liaison"
+    liaison.mkdir()
+    (liaison / "fix-board.ux-request.json").write_text(
+        '{"target_agent": "circuit"}', encoding="utf-8"
+    )
     for path in (
         "observations/circuit/decisions.jsonl",
         "observations/circuit/impressions.jsonl",
@@ -391,8 +396,39 @@ def test_protect_denies_record_log_writes() -> None:
                 "tool_input": {"command": f"echo x >> {path}"},
             },
         ):
-            result = _run_protect_hook(payload)
+            result = _run_protect_hook({**payload, "working_dir": str(tmp_path)})
             assert result.returncode == 2, (path, payload)
+
+
+def test_protect_allows_sister_response_edits_and_reads(tmp_path: Path) -> None:
+    liaison = tmp_path / "liaison"
+    liaison.mkdir()
+    (liaison / "work.ux-request.json").write_text('{"target_agent": "wire"}', encoding="utf-8")
+    for path in ("liaison/work.ux-response.json", "observations/wire/decisions.jsonl"):
+        for action in ("view", "str_replace"):
+            result = _run_protect_hook(
+                {
+                    "working_dir": str(tmp_path),
+                    "tool_name": "file_editor",
+                    "tool_input": {"command": action, "path": path},
+                }
+            )
+            assert result.returncode == 0, result.stderr
+
+
+def test_protect_keeps_existing_circuit_response_owned(tmp_path: Path) -> None:
+    liaison = tmp_path / "liaison"
+    liaison.mkdir()
+    (liaison / "work.ux-request.json").write_text('{"target_agent": "wire"}', encoding="utf-8")
+    (liaison / "work.ux-response.json").write_text('{"responder": "circuit"}', encoding="utf-8")
+    result = _run_protect_hook(
+        {
+            "working_dir": str(tmp_path),
+            "tool_name": "file_editor",
+            "tool_input": {"command": "str_replace", "path": "liaison/work.ux-response.json"},
+        }
+    )
+    assert result.returncode == 2
 
 
 def test_protect_allows_record_reads_and_request_writes() -> None:

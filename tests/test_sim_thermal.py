@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+from mcp.types import CallToolRequestParams
 
-from circuit import cli
+from circuit import cli, mcp_server
 from circuit._envelope import sidecar_path, write_envelope
 from circuit.brief import DesignBrief
 from circuit.sim_thermal import (
@@ -169,6 +171,58 @@ def test_accepted_response_reports_sim_checks(tmp_path: Path) -> None:
     ]
     assert result["checks"][1]["measured"] == 90.0
     assert "limit ≤ 145 °C" in result["checks"][1]["detail"]
+
+
+def test_mcp_thermal_request_uses_selected_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    root = tmp_path / "selected"
+    root.mkdir()
+    (root / "design.json").write_text(_brief().model_dump_json(), encoding="utf-8")
+    result = asyncio.run(
+        mcp_server.call_tool(
+            None,
+            CallToolRequestParams(
+                name="circuit_sim_thermal_request",
+                arguments={"workspace": str(root), "brief_path": "design.json", "out_dir": "sim"},
+            ),
+        )
+    )
+    assert not result.is_error
+    request = root / "sim/led_loop.thermal.sim-request.json"
+    assert json.loads(request.read_text(encoding="utf-8"))["brief_path"] == (
+        "sim/led_loop.thermal.sim.json"
+    )
+    assert sidecar_path(request).is_file()
+    assert not (tmp_path / "sim").exists()
+
+
+def test_mcp_connectivity_export_scopes_output_and_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(tmp_path))
+    root = tmp_path / "selected"
+    root.mkdir()
+    (root / "design.json").write_text(_brief().model_dump_json(), encoding="utf-8")
+
+    def export(arguments: dict[str, str]) -> bool:
+        return asyncio.run(
+            mcp_server.call_tool(
+                None,
+                CallToolRequestParams(
+                    name="circuit_connectivity_export",
+                    arguments={"brief_path": "design.json", **arguments},
+                ),
+            )
+        ).is_error
+
+    assert export({})
+    assert export({"workspace": str(root), "output_path": "../outside.json"})
+    assert not (tmp_path / "outside.json").exists()
+    assert not export({"workspace": str(root), "output_path": "connectivity.json"})
+    sidecar = json.loads(sidecar_path(root / "connectivity.json").read_text(encoding="utf-8"))
+    assert sidecar["sources"][0]["path"] == "design.json"
 
 
 def test_simulation_fail_is_never_promoted(tmp_path: Path) -> None:

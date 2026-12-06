@@ -284,7 +284,8 @@ class ReadInput(_SessionRecord):
 
 
 def records_dir(root: Path | None = None) -> Path:
-    return (root or workspace_root()) / RECORDS_DIR
+    base = root or workspace_root()
+    return workspace_path(RECORDS_DIR, base)
 
 
 def _relative(value: str, root: Path) -> tuple[str, Path]:
@@ -321,9 +322,10 @@ def _session_id(body: Mapping[str, Any]) -> str | None:
 
 
 def _append(kind: str, body: dict[str, Any], root: Path) -> dict[str, Any]:
-    log = records_dir(root) / LOG_FILES[kind]
+    log = workspace_path(records_dir(root) / LOG_FILES[kind], root)
+    lock_path = workspace_path(log.parent / ".lock", root)
     log.parent.mkdir(parents=True, exist_ok=True)
-    with (log.parent / ".lock").open("a", encoding="utf-8") as lock:
+    with lock_path.open("a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         _archive_legacy(log)
         existing, problems = _vrp.verify_log(log, kind)

@@ -1,7 +1,7 @@
 ---
 name: circuit-firmware
 description: Exchange MCU pin connectivity with firmware-agent and confirm its pin map against the circuit.
-version: 1.2.2
+version: 1.3.0
 license: BSD-3-Clause
 triggers:
   - firmware
@@ -24,6 +24,8 @@ Set `"mcu": true` on the MCU part in the design brief. Every part with
 `mcu: true` is exported; a design without one cannot be exported.
 
 ## Export connectivity for firmware
+
+Both MCP tools below require the absolute conversation `workspace`.
 
 `circuit_firmware_export` (CLI `circuit firmware-export --brief B --netlist N --out DIR`)
 writes `<design>.firmware.json` (`artifact_kind: circuit_firmware_connectivity`):

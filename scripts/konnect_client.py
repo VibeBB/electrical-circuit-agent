@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import selectors
 import subprocess
 import time
 from typing import Any, cast
+from weakref import WeakKeyDictionary
+
+_stdout_buffers: WeakKeyDictionary[subprocess.Popen[str], bytearray] = WeakKeyDictionary()
 
 
 def read_mcp_response(
@@ -14,21 +18,28 @@ def read_mcp_response(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if process.stdout is None:
         raise RuntimeError("Konnect stdout is unavailable")
-    selector = selectors.DefaultSelector()
-    selector.register(process.stdout, selectors.EVENT_READ)
+    pending = _stdout_buffers.setdefault(process, bytearray())
     deadline = time.monotonic() + timeout
     messages: list[dict[str, Any]] = []
-    while time.monotonic() < deadline:
-        events = selector.select(max(0.0, deadline - time.monotonic()))
-        if not events:
-            continue
-        line = process.stdout.readline()
-        if not line:
-            break
-        value = json.loads(line)
-        messages.append(value)
-        if value.get("id") == message_id:
-            return value, messages
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        while True:
+            end = pending.find(b"\n")
+            if end != -1:
+                line = pending[:end]
+                del pending[: end + 1]
+                value = json.loads(line)
+                messages.append(value)
+                if value.get("id") == message_id:
+                    return value, messages
+                continue
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not selector.select(remaining):
+                break
+            chunk = os.read(process.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            pending.extend(chunk)
     raise RuntimeError(f"timeout waiting for MCP response {message_id}: {messages}")
 
 
