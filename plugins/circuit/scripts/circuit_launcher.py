@@ -105,12 +105,45 @@ from circuit import apiserver, mcp_server
 # Older locked tools images use this constant instead of KICAD_API_SOCKET.
 apiserver.API_SOCKET_PATH = Path(os.environ["KICAD_API_SOCKET"].removeprefix("ipc://"))
 lock_path = apiserver.API_SOCKET_PATH.with_name("lifecycle.lock")
+start_server = apiserver.start
+stop_server = apiserver.stop
 with lock_path.open("a") as lock:
+    owned = False
+
+    def start(*args, **kwargs):
+        global owned
+        if owned:
+            return start_server(*args, **kwargs)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise apiserver.ApiServerError(
+                "KiCad lifecycle is owned by another Circuit session"
+            ) from exc
+        try:
+            result = start_server(*args, **kwargs)
+        except BaseException:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            raise
+        owned = True
+        return result
+
+    def stop(*args, **kwargs):
+        global owned
+        if not owned:
+            return False
+        result = stop_server(*args, **kwargs)
+        owned = False
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        return result
+
+    apiserver.start = start
+    apiserver.stop = stop
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        raise SystemExit("KiCad lifecycle is owned by another Circuit session")
-    asyncio.run(mcp_server._run())
+        asyncio.run(mcp_server._run())
+    finally:
+        if owned:
+            stop()
 """
 _INSPECT_TIMEOUT_S = 30
 _DOCKER_INFO_TIMEOUT_S = 10

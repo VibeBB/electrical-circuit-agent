@@ -23,8 +23,46 @@ def test_api_worker_cannot_replace_another_sessions_socket(
     package = tmp_path / "circuit"
     package.mkdir()
     (package / "__init__.py").touch()
-    (package / "apiserver.py").touch()
-    (package / "mcp_server.py").write_text("async def _run(): pass\n", encoding="utf-8")
+    (package / "apiserver.py").write_text(
+        "class ApiServerError(Exception): pass\n"
+        "def start(ok):\n"
+        "    if not ok: raise ApiServerError('start failed')\n"
+        "    return True\n"
+        "def status(): return None\n"
+        "def stop(): return True\n",
+        encoding="utf-8",
+    )
+    (package / "mcp_server.py").write_text(
+        """import fcntl
+import os
+from circuit import apiserver
+
+async def _run():
+    assert apiserver.status() is None
+    assert apiserver.stop() is False
+    try:
+        apiserver.start(False)
+    except apiserver.ApiServerError as exc:
+        expected = "owned by another" if os.environ.get("OWNER") else "start failed"
+        assert expected in str(exc)
+    else:
+        raise AssertionError("start unexpectedly succeeded")
+    if not os.environ.get("OWNER"):
+        with apiserver.API_SOCKET_PATH.with_name("lifecycle.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            assert apiserver.start(True)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError("start did not retain ownership")
+            assert apiserver.stop()
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+""",
+        encoding="utf-8",
+    )
     env = {
         **os.environ,
         "PYTHONPATH": str(tmp_path),
@@ -33,9 +71,7 @@ def test_api_worker_cannot_replace_another_sessions_socket(
     command = [sys.executable, "-P", "-c", launcher._API_WORKER]
     with (tmp_path / "lifecycle.lock").open("a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        blocked = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
-    assert blocked.returncode == 1
-    assert "KiCad lifecycle is owned by another Circuit session" in blocked.stderr
+        subprocess.run(command, env={**env, "OWNER": "1"}, check=True)
     subprocess.run(command, env=env, capture_output=True, text=True, check=True)
 
 
