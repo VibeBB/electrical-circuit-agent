@@ -26,3 +26,16 @@ def test_symlinked_registry_parent_is_not_a_workspace(tmp_path, monkeypatch):
     monkeypatch.delenv("OH_PERSISTENCE_DIR", raising=False)
     with pytest.raises(registry.WorkspaceError, match="cannot be a registry or workspace parent"):
         registry.registered_workspace(str(target))
+
+
+@pytest.mark.parametrize("persistence", [None, "/custom/persistence"])
+def test_stdio_config_passes_agent_canvas_persistence(monkeypatch, persistence):
+    from openhands.sdk.skills.utils import load_mcp_config
+
+    if persistence is None:
+        monkeypatch.delenv("OH_PERSISTENCE_DIR", raising=False)
+    else:
+        monkeypatch.setenv("OH_PERSISTENCE_DIR", persistence)
+    config = Path(__file__).resolve().parents[1] / "plugins/circuit/.mcp.json"
+    for server in load_mcp_config(config)["mcpServers"].values():
+        assert server["env"]["OH_PERSISTENCE_DIR"] == (persistence or "")
