@@ -172,6 +172,11 @@ def _candidates(plugin_root: Path) -> list[Path]:
     return candidates
 
 
+def _checkout_layout(plugin_root: Path) -> bool:
+    repo = plugin_root.parents[1]
+    return (repo / ".git").exists() and (repo / "docker/circuit-tools.Dockerfile").is_file()
+
+
 def resolve_source(plugin_root: Path) -> Path | None:
     for candidate in _candidates(plugin_root):
         try:
@@ -237,7 +242,7 @@ def _lock_entry_ref(lock_path: Path, key: str | None) -> ImagePin | None:
 def _image_from_lock(plugin_root: Path) -> ImagePin | None:
     plugin_json = plugin_root / ".plugin" / "plugin.json"
     repo = plugin_root.parents[1]
-    development = (repo / ".git").exists() and (repo / "docker/circuit-tools.Dockerfile").is_file()
+    development = _checkout_layout(plugin_root)
     if plugin_json.is_file():
         try:
             release = (
@@ -607,6 +612,7 @@ def _warn_or_die(message: str, module_args: list[str]) -> int:
 
 def _serve_mcp() -> int:
     plugin_root = Path(__file__).resolve().parents[1]
+    source = resolve_source(plugin_root) if _checkout_layout(plugin_root) else None
 
     def command(
         workspace: Path | None, *, persistent: bool = False, kicad_ipc: bool = False
@@ -616,7 +622,7 @@ def _serve_mcp() -> int:
         module = _MODULES["mcp_server"]
         return _docker_argv(
             image,
-            None,
+            source,
             ["python3", "-P", "-c", _API_WORKER]
             if persistent
             else ["python3", *workspace_broker.worker_args(module)],
