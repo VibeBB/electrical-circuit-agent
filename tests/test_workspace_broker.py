@@ -80,6 +80,7 @@ async def _run():
     [
         "valid",
         "development_source",
+        "checkout_source",
         "managed",
         "custom",
         "unregistered_managed",
@@ -107,13 +108,28 @@ def test_mcp_workspace_binding(
     scripts = Path(__file__).resolve().parents[1] / "plugins/circuit/scripts"
     monkeypatch.setattr(sys, "path", [str(scripts), *sys.path])
     module: ModuleType = importlib.import_module("circuit_launcher")
-    development = selection == "development_source"
+    development = selection in {"development_source", "checkout_source"}
     monkeypatch.setattr(module, "_checkout_layout", lambda _root: development)
-    source = tmp_path / "override-src"
+    checkout = tmp_path / "checkout"
+    if selection == "checkout_source":
+        plugin = checkout / "plugins/circuit"
+        manifest = plugin / ".plugin/plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('{"version": "1.3.1"}', encoding="utf-8")
+        monkeypatch.setattr(module, "__file__", str(plugin / "scripts/circuit_launcher.py"))
+        monkeypatch.delenv("CIRCUIT_SRC", raising=False)
+        cached_package = (
+            tmp_path / "home/.openhands/cache/extensions/electrical-circuit-agent-old/src/circuit"
+        )
+        cached_package.mkdir(parents=True)
+        (cached_package / "__init__.py").touch()
+        source = checkout / "src"
+    else:
+        source = tmp_path / "override-src"
+        monkeypatch.setenv("CIRCUIT_SRC", str(source))
     package = source / "circuit"
     package.mkdir(parents=True)
     (package / "__init__.py").touch()
-    monkeypatch.setenv("CIRCUIT_SRC", str(source))
     home = tmp_path / "home"
     workspace_parent = tmp_path / "projects"
     project = workspace_parent / "chosen workspace"
@@ -168,6 +184,7 @@ def test_mcp_workspace_binding(
     choices: dict[str, object] = {
         "valid": str(project),
         "development_source": str(project),
+        "checkout_source": str(project),
         "custom": str(managed),
         "managed": str(managed),
         "unregistered_managed": str(unregistered_managed),
@@ -213,7 +230,7 @@ def test_mcp_workspace_binding(
     monkeypatch.setattr(module.workspace_broker, "run_worker", run)
     assert module.main() == 0
     result = json.loads(capsys.readouterr().out)["result"]
-    if selection in {"valid", "managed", "custom", "development_source"}:
+    if selection in {"valid", "managed", "custom", "development_source", "checkout_source"}:
         project = managed if selection in {"managed", "custom"} else project
         assert result == {"content": []}
         [command] = launched

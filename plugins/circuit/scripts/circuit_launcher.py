@@ -189,11 +189,13 @@ def _homes() -> list[Path]:
     return homes
 
 
-def _candidates(plugin_root: Path) -> list[Path]:
+def _candidates(plugin_root: Path, *, prefer_checkout: bool = False) -> list[Path]:
     candidates: list[Path] = []
     env_src = os.environ.get("CIRCUIT_SRC")
     if env_src:
         candidates.append(Path(env_src))
+    if prefer_checkout:
+        candidates.append(plugin_root.parents[1] / "src")
     for home in _homes():
         cache = home / ".openhands" / "cache" / "extensions"
         try:
@@ -217,8 +219,8 @@ def _checkout_layout(plugin_root: Path) -> bool:
     return (repo / ".git").exists() and (repo / "docker/circuit-tools.Dockerfile").is_file()
 
 
-def resolve_source(plugin_root: Path) -> Path | None:
-    for candidate in _candidates(plugin_root):
+def resolve_source(plugin_root: Path, *, prefer_checkout: bool = False) -> Path | None:
+    for candidate in _candidates(plugin_root, prefer_checkout=prefer_checkout):
         try:
             if (candidate / "circuit" / "__init__.py").is_file():
                 return candidate.resolve()
@@ -652,7 +654,9 @@ def _warn_or_die(message: str, module_args: list[str]) -> int:
 
 def _serve_mcp() -> int:
     plugin_root = Path(__file__).resolve().parents[1]
-    source = resolve_source(plugin_root) if _checkout_layout(plugin_root) else None
+    source = (
+        resolve_source(plugin_root, prefer_checkout=True) if _checkout_layout(plugin_root) else None
+    )
 
     def command(
         workspace: Path | None, *, persistent: bool = False, kicad_ipc: bool = False
