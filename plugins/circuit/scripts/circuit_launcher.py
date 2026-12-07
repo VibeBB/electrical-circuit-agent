@@ -95,6 +95,16 @@ _API_LIFECYCLE_TOOLS = {
     "circuit_api_server_status",
     "circuit_api_server_stop",
 }
+_API_WORKER = """
+import asyncio
+import os
+from pathlib import Path
+from circuit import apiserver, mcp_server
+
+# Older locked tools images use this constant instead of KICAD_API_SOCKET.
+apiserver.API_SOCKET_PATH = Path(os.environ["KICAD_API_SOCKET"].removeprefix("ipc://"))
+asyncio.run(mcp_server._run())
+"""
 _INSPECT_TIMEOUT_S = 30
 _DOCKER_INFO_TIMEOUT_S = 10
 _PULL_TIMEOUT_S = 900
@@ -607,7 +617,7 @@ def _serve_mcp() -> int:
         return _docker_argv(
             image,
             None,
-            ["python3", "-m", module]
+            ["python3", "-P", "-c", _API_WORKER]
             if persistent
             else ["python3", *workspace_broker.worker_args(module)],
             broker=True,
