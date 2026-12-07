@@ -15,6 +15,10 @@ import pytest
     "selection",
     [
         "valid",
+        "managed",
+        "custom",
+        "unregistered_managed",
+        "other_state",
         "other",
         "missing",
         "invalid_type",
@@ -42,13 +46,19 @@ def test_mcp_workspace_binding(
     workspace_parent = tmp_path / "projects"
     project = workspace_parent / "chosen workspace"
     other = workspace_parent / "other"
-    registry_parent = home / ".openhands/agent-canvas/workspaces"
+    state = tmp_path / "canvas-state" if selection == "custom" else home / ".openhands"
+    registry_parent = state / "agent-canvas/workspaces"
+    managed = registry_parent / "managed"
+    unregistered_managed = registry_parent / "unregistered"
+    other_state = home / ".openhands/plugins"
+    for directory in (managed, unregistered_managed, other_state):
+        directory.mkdir(parents=True)
     configured_parent = tmp_path / "configured-parent"
-    for directory in (project, other, registry_parent, configured_parent):
+    for directory in (project, other, configured_parent):
         directory.mkdir(parents=True)
     alias = workspace_parent / "alias"
     alias.symlink_to(project, target_is_directory=True)
-    registry = home / ".openhands/workspaces.json"
+    registry = state / "workspaces.json"
     if selection != "unreadable":
         registry.write_text(
             json.dumps(
@@ -63,6 +73,8 @@ def test_mcp_workspace_binding(
                         {"path": str(item)}
                         for item in (
                             project,
+                            managed,
+                            other_state,
                             home,
                             workspace_parent,
                             registry_parent,
@@ -76,10 +88,17 @@ def test_mcp_workspace_binding(
             encoding="utf-8",
         )
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("OH_PERSISTENCE_DIR", raising=False)
+    if selection == "custom":
+        monkeypatch.setenv("OH_PERSISTENCE_DIR", str(state))
     monkeypatch.setenv("OPENHANDS_PROJECT_DIR", str(registry_parent))
     monkeypatch.chdir(registry_parent)
     choices: dict[str, object] = {
         "valid": str(project),
+        "custom": str(managed),
+        "managed": str(managed),
+        "unregistered_managed": str(unregistered_managed),
+        "other_state": str(other_state),
         "other": str(other),
         "invalid_type": 1,
         "root": "/",
@@ -121,7 +140,8 @@ def test_mcp_workspace_binding(
     monkeypatch.setattr(module.workspace_broker, "run_worker", run)
     assert module.main() == 0
     result = json.loads(capsys.readouterr().out)["result"]
-    if selection == "valid":
+    if selection in {"valid", "managed", "custom"}:
+        project = managed if selection != "valid" else project
         assert result == {"content": []}
         [command] = launched
         assert command.count("--mount") == 1 and "-v" not in command

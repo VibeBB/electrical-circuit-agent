@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import cast
 
@@ -34,8 +35,10 @@ def registered_workspace(value: object) -> Path:
     if ".." in path.parts or any(char in value for char in (":", ",", '"', "\x00", "\n", "\r")):
         raise WorkspaceError("workspace contains unsupported path components")
     home = Path.home().resolve()
-    state = home / ".openhands"
+    default_state = home / ".openhands"
     try:
+        persistence = os.environ.get("OH_PERSISTENCE_DIR")
+        state = Path(persistence).expanduser().resolve() if persistence else default_state
         resolved = path.resolve(strict=True)
         if resolved != path or not resolved.is_dir():
             raise WorkspaceError("workspace must be a real directory without symlink components")
@@ -54,16 +57,20 @@ def registered_workspace(value: object) -> Path:
             raise WorkspaceError("unsupported AgentCanvas workspace registry")
         registered = _paths(registry_data.get("workspaces"))
         parents = _paths(registry_data.get("workspaceParents", []))
-        registry_parent = (state / "agent-canvas" / "workspaces").resolve()
+        registry_parent = state / "agent-canvas" / "workspaces"
     except WorkspaceError:
         raise
     except (OSError, ValueError, RuntimeError) as exc:
         raise WorkspaceError("cannot resolve workspace or read the AgentCanvas registry") from exc
     if (
-        resolved in {Path("/"), home, state, registry_parent}
+        resolved in {Path("/"), home, state, registry_parent, default_state}
         or resolved in parents
         or resolved in home.parents
-        or state in resolved.parents
+        or resolved in state.parents
+        or (
+            (state in resolved.parents or default_state in resolved.parents)
+            and registry_parent not in resolved.parents
+        )
         or any(resolved in entry.parents for entry in registered)
     ):
         raise WorkspaceError("workspace cannot be a registry or workspace parent")

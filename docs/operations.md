@@ -3,7 +3,9 @@
 ## AgentCanvas MCP workspace binding
 
 Every MCP tool call requires the absolute path of a workspace registered in
-`~/.openhands/workspaces.json`. The launcher rejects missing, unregistered,
+`${OH_PERSISTENCE_DIR:-$HOME/.openhands}/workspaces.json`. This includes
+registered projects within that state's `agent-canvas/workspaces` directory.
+The launcher rejects missing, unregistered,
 parent and symlink paths. The Docker worker binds only that workspace.
 This binding is not authenticated per conversation: the model can name any
 registered workspace. Do not register workspaces that this agent must not access.
