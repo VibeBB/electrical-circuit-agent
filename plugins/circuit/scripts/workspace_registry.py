@@ -35,8 +35,8 @@ def registered_workspace(value: object) -> Path:
     if ".." in path.parts or any(char in value for char in (":", ",", '"', "\x00", "\n", "\r")):
         raise WorkspaceError("workspace contains unsupported path components")
     home = Path.home().resolve()
-    default_state = home / ".openhands"
     try:
+        default_state = (home / ".openhands").resolve()
         persistence = os.environ.get("OH_PERSISTENCE_DIR")
         state = Path(persistence).expanduser().resolve() if persistence else default_state
         resolved = path.resolve(strict=True)
@@ -56,8 +56,8 @@ def registered_workspace(value: object) -> Path:
         ):
             raise WorkspaceError("unsupported AgentCanvas workspace registry")
         registered = _paths(registry_data.get("workspaces"))
-        parents = _paths(registry_data.get("workspaceParents", []))
-        registry_parent = state / "agent-canvas" / "workspaces"
+        parents = {parent.resolve() for parent in _paths(registry_data.get("workspaceParents", []))}
+        registry_parent = (state / "agent-canvas" / "workspaces").resolve()
     except WorkspaceError:
         raise
     except (OSError, ValueError, RuntimeError) as exc:
@@ -71,6 +71,7 @@ def registered_workspace(value: object) -> Path:
             (state in resolved.parents or default_state in resolved.parents)
             and registry_parent not in resolved.parents
         )
+        or resolved in registry_parent.parents
         or any(resolved in entry.parents for entry in registered)
     ):
         raise WorkspaceError("workspace cannot be a registry or workspace parent")
