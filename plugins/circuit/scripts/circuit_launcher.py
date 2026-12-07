@@ -97,13 +97,20 @@ _API_LIFECYCLE_TOOLS = {
 }
 _API_WORKER = """
 import asyncio
+import fcntl
 import os
 from pathlib import Path
 from circuit import apiserver, mcp_server
 
 # Older locked tools images use this constant instead of KICAD_API_SOCKET.
 apiserver.API_SOCKET_PATH = Path(os.environ["KICAD_API_SOCKET"].removeprefix("ipc://"))
-asyncio.run(mcp_server._run())
+lock_path = apiserver.API_SOCKET_PATH.with_name("lifecycle.lock")
+with lock_path.open("a") as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("KiCad lifecycle is owned by another Circuit session")
+    asyncio.run(mcp_server._run())
 """
 _INSPECT_TIMEOUT_S = 30
 _DOCKER_INFO_TIMEOUT_S = 10

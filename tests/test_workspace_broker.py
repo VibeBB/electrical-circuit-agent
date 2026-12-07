@@ -1,14 +1,42 @@
 from __future__ import annotations
 
+import fcntl
 import importlib
 import io
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
+
+
+def test_api_worker_cannot_replace_another_sessions_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripts = Path(__file__).resolve().parents[1] / "plugins/circuit/scripts"
+    monkeypatch.syspath_prepend(str(scripts))
+    launcher = importlib.import_module("circuit_launcher")
+    package = tmp_path / "circuit"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    (package / "apiserver.py").touch()
+    (package / "mcp_server.py").write_text("async def _run(): pass\n", encoding="utf-8")
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(tmp_path),
+        "KICAD_API_SOCKET": f"ipc://{tmp_path}/api.sock",
+    }
+    command = [sys.executable, "-P", "-c", launcher._API_WORKER]
+    with (tmp_path / "lifecycle.lock").open("a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        blocked = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+    assert blocked.returncode == 1
+    assert "KiCad lifecycle is owned by another Circuit session" in blocked.stderr
+    subprocess.run(command, env=env, capture_output=True, text=True, check=True)
 
 
 @pytest.mark.parametrize(

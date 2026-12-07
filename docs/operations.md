@@ -18,6 +18,8 @@ a new session. Start the board with `circuit_api_server_start` in the same
 workspace. The Circuit API lifecycle and Konnect workers share only a private,
 workspace-specific KiCad socket directory, not the host-wide socket. The API
 server stays alive until `circuit_api_server_stop` or the Circuit session ends.
+Only one Circuit session can own API lifecycle calls for a workspace at a time.
+Other sessions can use Konnect, but cannot start or stop the owner's server.
 Terminal commands keep their existing socket configuration.
 
 ## 2026-12-06 bundled Node dependency deferrals
