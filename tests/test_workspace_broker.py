@@ -18,7 +18,7 @@ def test_api_worker_cannot_replace_another_sessions_socket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scripts = Path(__file__).resolve().parents[1] / "plugins/circuit/scripts"
-    monkeypatch.syspath_prepend(str(scripts))
+    monkeypatch.setattr(sys, "path", [str(scripts), *sys.path])
     launcher = importlib.import_module("circuit_launcher")
     package = tmp_path / "circuit"
     package.mkdir()
@@ -109,7 +109,11 @@ def test_mcp_workspace_binding(
     monkeypatch.setattr(sys, "path", [str(scripts), *sys.path])
     module: ModuleType = importlib.import_module("circuit_launcher")
     development = selection in {"development_source", "checkout_source"}
-    monkeypatch.setattr(module, "_checkout_layout", lambda _root: development)
+
+    def _checkout_layout(_root: Path) -> bool:
+        return development
+
+    monkeypatch.setattr(module, "_checkout_layout", _checkout_layout)
     checkout = tmp_path / "checkout"
     if selection == "checkout_source":
         plugin = checkout / "plugins/circuit"

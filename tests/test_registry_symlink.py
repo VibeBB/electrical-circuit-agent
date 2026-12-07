@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -31,12 +32,14 @@ def test_symlinked_registry_parent_is_not_a_workspace(
 
 
 def test_stdio_config_does_not_expand_persistence_secret(monkeypatch: pytest.MonkeyPatch) -> None:
-    from openhands.sdk.skills.utils import load_mcp_config  # pyright: ignore[reportUnknownVariableType]
+    sdk = pytest.importorskip("openhands.sdk.skills.utils")
 
     monkeypatch.delenv("OH_PERSISTENCE_DIR", raising=False)
     untrusted = "/not-the-host-registry"
     secrets = {"OH_PERSISTENCE_DIR": untrusted}
     config = Path(__file__).resolve().parents[1] / "plugins/circuit/.mcp.json"
-    config_with_secret: object = load_mcp_config(config, get_secret=secrets.get)
+    config_with_secret = cast(
+        dict[str, object], sdk.load_mcp_config(config, get_secret=secrets.get)
+    )
     assert untrusted not in json.dumps(config_with_secret)
     assert "OH_PERSISTENCE_DIR" not in json.dumps(config_with_secret)
