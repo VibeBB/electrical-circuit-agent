@@ -43,23 +43,29 @@ does not re-verify an image that is already present locally.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import pwd
 import re
 import shutil
+import stat
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
 
 if TYPE_CHECKING:
-    from plugins.circuit.scripts import circuit_release_image
+    from plugins.circuit.scripts import circuit_release_image, workspace_broker
+    from plugins.circuit.scripts.mcp_session import MCPSession
 else:
     scripts_dir = str(Path(__file__).resolve().parent)
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
     import circuit_release_image
+    import workspace_broker
+    from mcp_session import MCPSession
 
 _MODULES = {
     "mcp_server": "circuit.mcp_server",
@@ -83,6 +89,12 @@ _CONTAINER_SRC = "/plugin-src"
 _ENV_PREFIXES = ("OPENHANDS_", "CIRCUIT_")
 _ENV_KEYS = ("TMPDIR", "KICAD_API_SOCKET", "CIRCUIT_KONNECT")
 _API_SOCKET_PATH = "/tmp/circuit-kicad.sock"
+_BROKER_SOCKET_DIR = "/tmp/circuit-kicad"
+_API_LIFECYCLE_TOOLS = {
+    "circuit_api_server_start",
+    "circuit_api_server_status",
+    "circuit_api_server_stop",
+}
 _INSPECT_TIMEOUT_S = 30
 _DOCKER_INFO_TIMEOUT_S = 10
 _PULL_TIMEOUT_S = 900
@@ -442,6 +454,29 @@ def _socket_mounts() -> list[str]:
     return []
 
 
+def _broker_socket_mount(workspace: Path) -> list[str]:
+    base = Path(f"/tmp/vibebb-circuit-ipc-{os.getuid()}")
+    digest = hashlib.sha256(os.fsencode(workspace)).hexdigest()
+    directory = base / digest
+    for path in (base, directory):
+        path.mkdir(mode=0o700, exist_ok=True)
+        status = path.lstat()
+        if (
+            not stat.S_ISDIR(status.st_mode)
+            or status.st_uid != os.getuid()
+            or status.st_mode & 0o077
+        ):
+            raise RuntimeError("KiCad IPC directory must be a private directory owned by this user")
+    return [
+        "--mount",
+        f"type=bind,source={directory},target={_BROKER_SOCKET_DIR}",
+        "-e",
+        f"KICAD_API_SOCKET=ipc://{_BROKER_SOCKET_DIR}/api.sock",
+        "-e",
+        "CIRCUIT_STATE_DIR=/tmp/circuit",
+    ]
+
+
 def _resolve_llm_model() -> None:
     profile = os.environ.get("CIRCUIT_LLM_PROFILE")
     if not profile or os.environ.get("CIRCUIT_LLM_MODEL"):
@@ -494,7 +529,15 @@ def _container_user() -> str:
     return f"{os.getuid()}:{os.getgid()}"
 
 
-def _docker_argv(image: str, source: Path | None, inner_argv: list[str]) -> list[str]:
+def _docker_argv(
+    image: str,
+    source: Path | None,
+    inner_argv: list[str],
+    *,
+    broker: bool = False,
+    workspace_path: Path | None = None,
+    kicad_ipc: bool = False,
+) -> list[str]:
     workdir = os.environ.get("OPENHANDS_PROJECT_DIR") or os.getcwd()
     argv = [
         "docker",
@@ -510,20 +553,32 @@ def _docker_argv(image: str, source: Path | None, inner_argv: list[str]) -> list
         "no-new-privileges",
         "--user",
         _container_user(),
-        "-v",
-        f"{workdir}:{workdir}",
-        "-w",
-        workdir,
+        *(
+            workspace_broker.workspace_args(workspace_path)
+            if broker
+            else [
+                "-v",
+                f"{workdir}:{workdir}",
+                "-w",
+                workdir,
+            ]
+        ),
     ]
-    argv += _socket_mounts()
+    if not broker:
+        argv += _socket_mounts()
     if source is not None:
         argv += ["-v", f"{source}:{_CONTAINER_SRC}:ro", "-e", f"PYTHONPATH={_CONTAINER_SRC}"]
     for key, value in os.environ.items():
-        if key != "OPENHANDS_PROJECT_DIR" and (
-            key in _ENV_KEYS or any(key.startswith(p) for p in _ENV_PREFIXES)
+        if (
+            (not kicad_ipc or key not in {"KICAD_API_SOCKET", "CIRCUIT_STATE_DIR"})
+            and (key != "OPENHANDS_PROJECT_DIR")
+            and (key in _ENV_KEYS or any(key.startswith(p) for p in _ENV_PREFIXES))
         ):
             argv += ["-e", f"{key}={value}"]
-    argv += ["-e", f"OPENHANDS_PROJECT_DIR={workdir}"]
+    if kicad_ipc and workspace_path is not None:
+        argv += _broker_socket_mount(workspace_path)
+    if not broker:
+        argv += ["-e", f"OPENHANDS_PROJECT_DIR={workdir}"]
     for key, value in _CONTAINER_ENV.items():
         argv += ["-e", f"{key}={value}"]
     argv.append(image)
@@ -540,8 +595,117 @@ def _warn_or_die(message: str, module_args: list[str]) -> int:
     return 1
 
 
+def _serve_mcp() -> int:
+    plugin_root = Path(__file__).resolve().parents[1]
+
+    def command(
+        workspace: Path | None, *, persistent: bool = False, kicad_ipc: bool = False
+    ) -> list[str]:
+        _resolve_llm_model()
+        image = _ensure_image(plugin_root)
+        module = _MODULES["mcp_server"]
+        return _docker_argv(
+            image,
+            None,
+            ["python3", "-m", module]
+            if persistent
+            else ["python3", *workspace_broker.worker_args(module)],
+            broker=True,
+            workspace_path=workspace,
+            kicad_ipc=kicad_ipc,
+        )
+
+    with ExitStack() as stack:
+        sessions: dict[Path, MCPSession] = {}
+
+        def call(workspace: Path, params: dict[str, Any]) -> dict[str, Any]:
+            name = params.get("name")
+            if isinstance(name, str) and name in _API_LIFECYCLE_TOOLS:
+                session = sessions.get(workspace)
+                if session is None:
+                    session = MCPSession(command(workspace, persistent=True, kicad_ipc=True))
+                    stack.callback(session.close)
+                    sessions[workspace] = session
+                arguments = cast(dict[str, Any], params["arguments"])
+                if name != "circuit_api_server_start":
+                    arguments = {
+                        key: value for key, value in arguments.items() if key != "workspace"
+                    }
+                return session.request("tools/call", {**params, "arguments": arguments})
+            return workspace_broker.run_worker(
+                command(workspace, kicad_ipc=name == "circuit_konnect_call"),
+                {"method": "tools/call", "params": params},
+            )
+
+        return workspace_broker.serve(
+            "circuit", workspace_broker.plugin_version(plugin_root), command, call_worker=call
+        )
+
+
+def _serve_konnect() -> int:
+    plugin_root = Path(__file__).resolve().parents[1]
+    selected: Path | None = None
+    session: MCPSession | None = None
+    discovery: dict[str, Any] | None = None
+
+    def command(workspace: Path | None) -> list[str]:
+        _resolve_llm_model()
+        return _docker_argv(
+            _ensure_image(plugin_root),
+            None,
+            ["konnect"],
+            broker=True,
+            workspace_path=workspace,
+            kicad_ipc=workspace is not None,
+        )
+
+    def listing(params: dict[str, Any]) -> dict[str, Any]:
+        nonlocal discovery
+        if session is not None:
+            return session.request("tools/list", params)
+        if discovery is not None and not params:
+            return discovery
+        worker = MCPSession(command(None))
+        try:
+            result = worker.request("tools/list", params)
+        finally:
+            worker.close()
+        if not params:
+            discovery = result
+        return result
+
+    def call(workspace: Path, params: dict[str, Any]) -> dict[str, Any]:
+        nonlocal selected, session
+        if selected is not None and selected != workspace:
+            raise workspace_broker.WorkspaceError(
+                "Konnect session is bound to a different workspace"
+            )
+        if session is None:
+            session = MCPSession(command(workspace))
+            selected = workspace
+        raw_arguments = cast(dict[str, Any], params["arguments"])
+        arguments = {key: value for key, value in raw_arguments.items() if key != "workspace"}
+        return session.request("tools/call", {**params, "arguments": arguments})
+
+    try:
+        return workspace_broker.serve(
+            "konnect",
+            workspace_broker.plugin_version(plugin_root),
+            command,
+            list_worker=listing,
+            call_worker=call,
+        )
+    finally:
+        if session is not None:
+            session.close()
+
+
 def main() -> int:
     argv = sys.argv[1:]
+    if argv and argv[0] == "mcp_server":
+        return _serve_mcp()
+    if argv == ["konnect"]:
+        return _serve_konnect()
     if not argv:
         print(
             "usage: circuit_launcher.py {mcp_server|doctor|connectivity|"

@@ -20,8 +20,7 @@ Fields deliberately left at defaults/not set:
   always-on reviewer would double review cost for no verdict.
 - ``meta_profile_ref``/``enable_classify_and_switch_llm_tool``: off; the
   explicit author/review lanes already declare routing.
-- ``condenser``/``tool_concurrency_limit``: model defaults; operators may
-  tune them for long design sessions.
+- ``tool_concurrency_limit``: leave at the SDK default.
 
 Advisory only: prints a JSON finding and always exits 0.
 """
@@ -38,6 +37,12 @@ from pathlib import Path
 from typing import cast
 
 _SCHEMA_VERSION = 3
+_CONDENSER = {
+    "condenser_kind": "llm_summarizing",
+    "max_size": 60,
+    "max_tokens": 140_000,
+    "keep_first": 2,
+}
 _LEGACY_SUFFIX = (
     "This profile scopes to the VibeBB {name} plugin. Deterministic gates "
     "are the only verdict authority; generated artifacts under out/ are "
@@ -75,6 +80,7 @@ def _profile(plugin_name: str) -> dict[str, object]:
         "llm_profile_ref": "vibebb-author",
         "mcp_server_refs": [],
         "secret_refs": [],
+        "condenser": dict(_CONDENSER),
         "system_message_suffix": _SUFFIX.format(name=plugin_name),
     }
 
@@ -91,9 +97,14 @@ def _migrate_profile(path: Path, plugin_name: str) -> bool:
     ):
         return False
     refs = profile.get("mcp_server_refs")
-    if not isinstance(refs, list) or plugin_name not in refs:
+    migrate_refs = isinstance(refs, list) and plugin_name in refs
+    migrate_condenser = "condenser" not in profile
+    if not migrate_refs and not migrate_condenser:
         return False
-    profile["mcp_server_refs"] = [ref for ref in cast(list[object], refs) if ref != plugin_name]
+    if migrate_refs:
+        profile["mcp_server_refs"] = [ref for ref in cast(list[object], refs) if ref != plugin_name]
+    if migrate_condenser:
+        profile["condenser"] = dict(_CONDENSER)
     if profile.get("system_message_suffix") == _LEGACY_SUFFIX.format(name=plugin_name):
         profile["system_message_suffix"] = _SUFFIX.format(name=plugin_name)
     _atomic_write(path, json.dumps(profile, indent=2) + "\n")
