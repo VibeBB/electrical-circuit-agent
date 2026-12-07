@@ -13,7 +13,7 @@ mcp_config:
     command: sh
     args:
       - -c
-      - 'p=$(for c in  "${CIRCUIT_PLUGIN_ROOT:-}" "${PLUGIN_ROOT:-}" "${OPENHANDS_PROJECT_DIR:-.}/plugins/circuit" "${HOME:-}/.agents/plugins/circuit" "${HOME:-}/.openhands/plugins/installed/circuit" "${HOME:-}/plugins/installed/circuit" "${OH_PERSISTENCE_DIR:-/nonexistent}/plugins/installed/circuit"; do [ -f "$c/scripts/circuit_launcher.py" ] && printf %s "$c" && break; done); [ -n "$p" ] || { echo "circuit plugin root unresolved" >&2; exit 2; }; exec python3 "$p/scripts/circuit_launcher.py" mcp_server'
+      - 'p=$(for c in  "${CIRCUIT_PLUGIN_ROOT:-}" "${PLUGIN_ROOT:-}" "${OPENHANDS_PROJECT_DIR:-.}/plugins/circuit" "${HOME:-}/.agents/plugins/circuit" "${HOME:-}/.openhands/plugins/installed/circuit" "${HOME:-}/plugins/installed/circuit"; do [ -f "$c/scripts/circuit_launcher.py" ] && printf %s "$c" && break; done); [ -n "$p" ] || { echo "circuit plugin root unresolved" >&2; exit 2; }; exec python3 "$p/scripts/circuit_launcher.py" mcp_server'
 max_iteration_per_run: 20
 max_budget_per_run: 1.5
 when_to_use_examples:

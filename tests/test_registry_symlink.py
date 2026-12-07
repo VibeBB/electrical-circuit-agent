@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 
-def test_symlinked_registry_parent_is_not_a_workspace(tmp_path, monkeypatch):
+def test_symlinked_registry_parent_is_not_a_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     script = Path(__file__).resolve().parents[1] / "plugins/circuit/scripts/workspace_registry.py"
     spec = importlib.util.spec_from_file_location("tested_workspace_registry", script)
     assert spec is not None and spec.loader is not None
@@ -28,14 +30,13 @@ def test_symlinked_registry_parent_is_not_a_workspace(tmp_path, monkeypatch):
         registry.registered_workspace(str(target))
 
 
-@pytest.mark.parametrize("persistence", [None, "/custom/persistence"])
-def test_stdio_config_passes_agent_canvas_persistence(monkeypatch, persistence):
-    from openhands.sdk.skills.utils import load_mcp_config
+def test_stdio_config_does_not_expand_persistence_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    from openhands.sdk.skills.utils import load_mcp_config  # pyright: ignore[reportUnknownVariableType]
 
-    if persistence is None:
-        monkeypatch.delenv("OH_PERSISTENCE_DIR", raising=False)
-    else:
-        monkeypatch.setenv("OH_PERSISTENCE_DIR", persistence)
+    monkeypatch.delenv("OH_PERSISTENCE_DIR", raising=False)
+    untrusted = "/not-the-host-registry"
+    secrets = {"OH_PERSISTENCE_DIR": untrusted}
     config = Path(__file__).resolve().parents[1] / "plugins/circuit/.mcp.json"
-    for server in load_mcp_config(config)["mcpServers"].values():
-        assert server["env"]["OH_PERSISTENCE_DIR"] == (persistence or "")
+    config_with_secret: object = load_mcp_config(config, get_secret=secrets.get)
+    assert untrusted not in json.dumps(config_with_secret)
+    assert "OH_PERSISTENCE_DIR" not in json.dumps(config_with_secret)
