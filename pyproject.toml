@@ -11,8 +11,8 @@ dependencies = [
     "cadquery-ocp-novtk==8.0.1.0.0",
     "jsonschema>=4",
     "mcp>=2",
-    "openhands-sdk==1.66.0",
-    "openhands-tools==1.66.0",
+    "openhands-sdk==1.67.0",
+    "openhands-tools==1.67.0",
 ]
 
 [dependency-groups]

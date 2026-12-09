@@ -10,7 +10,7 @@ EXPECTED: dict[str, str] = {
         "0194d6aa9670bdfacffc8dc2553bab3e38478df28f849ef81d31841b9f6c4aa0"
     ),
     ".github/workflows/workflow-lint.yml": (
-        "05f604bb44454abdfc8ae85c6099b93d5122510465529e6ddc9918c9ac41db67"
+        "0cddc2c3df1ccb86ca4fdc197812c9472a2870450f1cd195a3e8f9e9624d0dfd"
     ),
     ".github/workflows/main-ci-failure-issue.yml#jobs": (
         "b441a2b128788ef909bd49b729e5aa417f1ed88b4d21b7f3fe39f9a4c9e3b1c9"
@@ -19,10 +19,10 @@ EXPECTED: dict[str, str] = {
         "ce83bb2b99dfc4c5ec5e155486ae3e95c82080d7a8bf2d1e9da67a9de6e7f043"
     ),
     ".github/workflows/scorecard.yml": (
-        "80c8e3815b128e68ce5b6eee084f8ad22d98dc76c65641abe93da39b333bd245"
+        "c875b531deddcdc56e17046d427af49fa2f1a674a69d8f89a717ed3093db8668"
     ),
     ".github/workflows/codeql.yml": (
-        "df6a8d4de16eb429dcf070da53abb9a072fdf26e0e01c08aa021446eeb77ac3e"
+        "5bdd9ee4bac4c1ac9904558e964c3330e62958ef6e9b1294c4e2d8f6538732b7"
     ),
 }
 UNITS: dict[str, tuple[str, bytes | None]] = {

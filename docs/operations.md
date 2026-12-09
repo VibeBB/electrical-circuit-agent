@@ -29,11 +29,11 @@ Terminal commands keep their existing socket configuration.
 ## 2026-12-06 bundled Node dependency deferrals
 
 The exact audited IDs in the bundled Node block of `.trivyignore`
-expire **2026-12-20**. The affected packages are tar 7.5.16 and 7.5.22, ws 8.21.0, and cross-spawn 7.0.6.
-Source: OpenHands SDK 1.66.0 server image: tar in nodejs-wheel-binaries 24.19.0, ACP Node npm 12.2.2 and code-server 4.145.0; ws and cross-spawn in code-server.
+expire **2026-12-20**. The affected packages are tar 7.5.16 and 7.5.22 and ws 8.21.0. code-server 4.149.0 carries cross-spawn 7.1.2, so the former cross-spawn deferral is retired.
+Source: OpenHands SDK 1.67.0 server image: tar in nodejs-wheel-binaries 24.19.0 and code-server 4.149.0; ws in code-server. SDK 1.67.0 also enforces replacement floors for the editor's Node (24.22.3) and undici (7.30.1).
 
 The tar fixes require 7.5.24, 8.0.0, or 8.0.2 depending on the ID.
-Forcing tar 8 into npm is incompatible. The ws and cross-spawn fixed lines are 8.23.0 and 7.1.1; code-server 4.146.0 still includes affected copies.
+Forcing tar 8 into npm is incompatible. The ws fixed line is 8.23.0; code-server 4.149.0 still includes an affected ws copy in its VS Code payload.
 Track https://github.com/OpenHands/software-agent-sdk/releases and https://github.com/coder/code-server/releases.
 Re-scan on an upstream release or by the expiration date, whichever
 comes first, and remove these entries once a compatible bundle clears
@@ -55,11 +55,10 @@ the findings. This does not change npm internals or the remaining gate.
   engine fixes through the existing Konnect integration. Do not enable
   optional fanout or change the routing defaults or Konnect's CLI arguments.
 
-- Server-image publish remains blocked upstream. SDK 1.66.0 installs npm
-  12.2.2 in ACP Node (bundled tar 7.5.22) and locks
-  nodejs-wheel-binaries 24.19.0 (tar 7.5.16). Its code-server 4.145.0
-  pin is not replaced: the latest 4.146.0 Linux x64 archive still contains
-  tar 7.5.22, ws 8.21.0 alongside 8.23.0, and cross-spawn 7.0.6. The
+- Server-image publish remains blocked upstream. SDK 1.67.0 locks nodejs-wheel-binaries 24.19.0 (tar 7.5.16) and
+  advances code-server to 4.149.0. The verified Linux x64 archive fixes
+  cross-spawn (7.1.2), but its VS Code payload still contains tar 7.5.22
+  and ws 8.21.0. The
   current scan reports fixes at tar 7.5.24 for some advisories and 8.0.2
   for others, ws 8.23.0 on the 8.x line, and cross-spawn 7.1.1 on the 7.x
   line. The editor update does not clear the findings. Keep scan policy
@@ -89,7 +88,7 @@ the findings. This does not change npm internals or the remaining gate.
   adopt containerd image export, Node lockfile parsing, and secret detection
   fixes through the binary update. Keep existing scanners, severities, and
   exception handling; the new crypto scanner is not enabled.
-- [OpenHands SDK and tools 1.66.0](https://github.com/OpenHands/software-agent-sdk/releases/tag/v1.66.0):
+- [OpenHands SDK and tools 1.67.0](https://github.com/OpenHands/software-agent-sdk/releases/tag/v1.67.0):
   adopt the pause and condensation fixes for SDK conversations, URL-safe
   Fernet derivation, and fail-closed settings reads in server builds. Existing
   encrypted tokens retain the same key bytes. Keep the configured models and
@@ -2003,3 +2002,9 @@ When sweeping dependencies to latest releases:
   Python lockfiles regenerated with current compatible transitive versions.
   Full changelog review:
   [SDK v1.65.0 feature evaluation](research/sdk-v1.65.0-feature-evaluation.md).
+
+- 2026-12-10: Dependency sweep. sdk/tools `==1.66.0` -> `==1.67.0`,
+  codeql-action v4.39.5 -> v4.39.6; Python lockfiles regenerated without a
+  broad transitive upgrade. Repo-specific updates: KiCad nightly 202612051136+27bc615206 -> 202612080411+3092c2044b; symbols 202612060337+e4491249c -> 202612070328+63659d974; CERN libraries b216eac5 -> f228c7d4; Ubuntu 27.04 deferred; the fixed cross-spawn Trivy deferral was retired.
+  Full changelog review:
+  [SDK v1.67.0 feature evaluation](research/sdk-v1.67.0-feature-evaluation.md).

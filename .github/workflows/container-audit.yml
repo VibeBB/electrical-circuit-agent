@@ -211,13 +211,13 @@ jobs:
                 "${index:-unknown}" "${warnings:-0}" >> "$GITHUB_OUTPUT"
       - name: Upload tools Trivy SARIF
         if: always() && hashFiles('trivy-circuit-tools.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-circuit-tools.sarif
           category: trivy-circuit-tools-audit
       - name: Upload server Trivy SARIF
         if: always() && hashFiles('trivy-circuit-server.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-circuit-server.sarif
           category: trivy-circuit-server-audit
