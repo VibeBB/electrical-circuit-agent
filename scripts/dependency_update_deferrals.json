@@ -5,6 +5,12 @@
       "version": "3.x",
       "reason": "3.12/3.13 remain the supported floor; 3.14 is the required leg and 3.15 is exercised only by the canary legs",
       "recheck_by": "2027-01-08"
+    },
+    {
+      "target": "Docker base ubuntu",
+      "version": "27.x",
+      "reason": "Ubuntu 27.04 is still the future/non-LTS line as of 2026-12-10; circuit-tools intentionally stays on the Ubuntu 26.04 LTS base until 27.04 is released and the KiCad nightly toolchain is validated.",
+      "recheck_by": "2027-05-01"
     }
   ]
 }
