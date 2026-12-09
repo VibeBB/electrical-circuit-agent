@@ -593,8 +593,9 @@ build.
 ## Updating pins
 
 1. Check the KiCad versions in the resolute Packages index of the PPA; the
-   core, symbols, and footprints packages are all fetched from the Launchpad
-   librarian and pinned by SHA-256, so refresh the download URLs and hashes
+   core, symbols, and footprints packages are fetched from the current PPA
+   pool when available, falling back to the persistent Launchpad librarian
+   URL, and pinned by SHA-256, so refresh the librarian URLs and hashes
    together.
 2. Update the `KICAD_NIGHTLY_VERSION`, footprints, and symbols pins together
    with `THIRD_PARTY_NOTICES.md` and ADR-0002 in the same change.

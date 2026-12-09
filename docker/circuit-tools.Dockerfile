@@ -76,20 +76,35 @@ RUN grep -q "^URIs: http://security\.ubuntu\.com/ubuntu" \
         sleep $((attempt * 30)); \
        done \
     && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update \
-    && curl --fail --location --silent --show-error \
-        --retry 8 --retry-delay 20 --retry-max-time 600 --retry-all-errors \
-        --output /tmp/kicad-nightly.deb \
+    && download_kicad_deb() { \
+        local artifact_url="$1" output="$2" source_package="$3"; \
+        local artifact="${artifact_url##*/}"; \
+        local pool_url="https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/ubuntu/pool/main/k/${source_package}/${artifact}"; \
+        if curl --fail --location --silent --show-error \
+            --retry 2 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
+            --output "$output" \
+            "$pool_url"; then \
+            return 0; \
+        fi; \
+        curl --fail --location --silent --show-error \
+            --retry 8 --retry-delay 20 --retry-max-time 600 --retry-all-errors \
+            --output "$output" \
+            "$artifact_url"; \
+    } \
+    && download_kicad_deb \
         "${KICAD_NIGHTLY_DEB_URL}" \
+        /tmp/kicad-nightly.deb \
+        kicad \
     && echo "${KICAD_NIGHTLY_DEB_SHA256}  /tmp/kicad-nightly.deb" | sha256sum --check \
-    && curl --fail --location --silent --show-error \
-        --retry 8 --retry-delay 20 --retry-max-time 600 --retry-all-errors \
-        --output /tmp/kicad-nightly-symbols.deb \
+    && download_kicad_deb \
         "${KICAD_NIGHTLY_SYMBOLS_DEB_URL}" \
+        /tmp/kicad-nightly-symbols.deb \
+        kicad-library-symbols \
     && echo "${KICAD_NIGHTLY_SYMBOLS_DEB_SHA256}  /tmp/kicad-nightly-symbols.deb" | sha256sum --check \
-    && curl --fail --location --silent --show-error \
-        --retry 8 --retry-delay 20 --retry-max-time 600 --retry-all-errors \
-        --output /tmp/kicad-nightly-footprints.deb \
+    && download_kicad_deb \
         "${KICAD_NIGHTLY_FOOTPRINTS_DEB_URL}" \
+        /tmp/kicad-nightly-footprints.deb \
+        kicad-library-footprints \
     && echo "${KICAD_NIGHTLY_FOOTPRINTS_DEB_SHA256}  /tmp/kicad-nightly-footprints.deb" | sha256sum --check \
     && apt_install_retry \
         /tmp/kicad-nightly.deb \
