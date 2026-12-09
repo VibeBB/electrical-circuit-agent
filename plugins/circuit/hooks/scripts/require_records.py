@@ -56,6 +56,7 @@ from _records import (
     VISION_EVENTS_FILE,
     acknowledged,
     changed_artifacts,
+    compact_hook_text,
     covers,
     load_jsonl,
     load_policy,
@@ -71,7 +72,7 @@ from _records import (
 )
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
-MAX_LISTED = 20
+MAX_LISTED = 5
 LEGACY_SESSION_WINDOW_SECONDS = 24 * 60 * 60
 
 
@@ -682,10 +683,13 @@ def stop(payload: dict[str, Any], policy: dict[str, Any], root: Path) -> int:
         return 0
     listed = problems[:MAX_LISTED]
     more = len(problems) - len(listed)
-    body = "\n".join(f"- {item}" for item in listed)
+    body = "\n".join(f"- {compact_hook_text(item, 240)}" for item in listed)
     if more > 0:
-        body += f"\n- ... and {more} more"
-    hint = str(policy.get("record_hint") or "")
+        body += (
+            f"\n- ... and {more} more; see "
+            f"{marker_path.with_suffix('.status.json').relative_to(root)}"
+        )
+    hint = compact_hook_text(str(policy.get("record_hint") or ""), 320)
     if deny:
         message = (
             f"[{policy['plugin']}] VibeBB Record Protocol: "

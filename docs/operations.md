@@ -1,5 +1,31 @@
 # Operations
 
+## AgentCanvas MCP workspace binding
+
+Every MCP tool call requires the absolute path of a workspace registered in
+`$HOME/.openhands/workspaces.json` by default. Custom deployments can set
+`OH_PERSISTENCE_DIR` in the broker process through operator-controlled
+configuration; the bundled MCP configuration does not expand it from
+conversation secrets. The registry includes registered projects within the
+state's `agent-canvas/workspaces` directory.
+The launcher rejects missing, unregistered,
+parent and symlink paths. The Docker worker binds only that workspace.
+This binding is not authenticated per conversation: the model can name any
+registered workspace. Do not register workspaces that this agent must not access.
+
+Direct Konnect tools are listed from an unmounted discovery worker. The first
+valid tool call fixes the workspace for that stdio session, and one Docker
+worker retains loaded toolsets until the session closes. Every call must still
+send the workspace; switching workspaces returns `WorkspaceError` and requires
+a new session. Start the board with `circuit_api_server_start` in the same
+workspace. The Circuit API lifecycle and Konnect workers share only a private,
+workspace-specific KiCad socket directory, not the host-wide socket. The API
+server stays alive until `circuit_api_server_stop` or the Circuit session ends.
+Status does not reserve the API lifecycle. One Circuit session at a time can
+start KiCad; it retains ownership until stop or disconnect. Other sessions
+can use Konnect, but cannot replace or stop the owner's server.
+Terminal commands keep their existing socket configuration.
+
 ## 2026-12-06 bundled Node dependency deferrals
 
 The exact audited IDs in the bundled Node block of `.trivyignore`

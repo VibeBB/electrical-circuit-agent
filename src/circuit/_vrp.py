@@ -1842,7 +1842,7 @@ def _neg_time(value: str) -> float:
     return -(moment or 0.0)
 
 
-def recall(root: Path, plugin: str, limit: int = 8) -> str:
+def recall(root: Path, plugin: str, limit: int = 3) -> str:
     """Short SessionStart briefing: what sisters worry about for this plugin, songs waiting."""
     summary = digest(root)
     lines: list[str] = []
@@ -1854,7 +1854,7 @@ def recall(root: Path, plugin: str, limit: int = 8) -> str:
             continue
         lines.append(
             f"- {concern['severity']} from {concern['system']} ({concern['status']}):"
-            f" {concern['text']} [{concern['ref']}]"
+            f" {compact_hook_text(str(concern['text']), 120)} [{concern['ref']}]"
         )
     for read in summary["unacknowledged_reads"]:
         if read["reader"] == plugin and len(lines) < limit:
@@ -1867,7 +1867,7 @@ def recall(root: Path, plugin: str, limit: int = 8) -> str:
     return (
         f"[{plugin}] Sister impressions waiting for you (VRP v2). Cite each one you act on in"
         " the upstream field of your next impression with adopted/deferred/disputed/noted:\n"
-        + "\n".join(lines)
+        + "\n".join(compact_hook_text(line, 240) for line in lines)
     )
 
 
@@ -1895,6 +1895,34 @@ def matches(relative: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
 
 
+def compact_hook_text(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _owns_liaison_response(path: Path, plugin: str) -> bool:
+    request_id = path.name.removesuffix(".ux-response.json")
+    request = path.with_name(f"{request_id}.ux-request.json")
+    if not request.is_file() or request.is_symlink():
+        return False
+    try:
+        with request.open(encoding="utf-8") as stream:
+            data = stream.read(1_000_001)
+        if len(data) > 1_000_000:
+            return False
+        value: object = json.loads(data)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(value, dict):
+        return False
+    fields = cast(dict[str, object], value)
+    return (
+        fields.get("schema_version") == 2
+        and fields.get("system") == "ux-creator"
+        and fields.get("id") == request_id
+        and fields.get("target_agent") == plugin
+    )
+
+
 def changed_artifacts(root: Path, policy: dict[str, Any], since: float) -> list[str]:
     """Workspace-relative files matching artifact_globs modified at or after `since`."""
     records_dir = str(policy["records_dir"]).strip("/")
@@ -1914,6 +1942,10 @@ def changed_artifacts(root: Path, policy: dict[str, Any], since: float) -> list[
             if relative.startswith(records_dir + "/") or matches(relative, ignore):
                 continue
             if relative.endswith(SONG_DELIVERY_SUFFIX):
+                continue
+            if relative.endswith(".ux-response.json") and not _owns_liaison_response(
+                path, str(policy["plugin"])
+            ):
                 continue
             try:
                 if path.stat().st_mtime >= since:
