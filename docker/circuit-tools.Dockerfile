@@ -77,19 +77,18 @@ RUN grep -q "^URIs: http://security\.ubuntu\.com/ubuntu" \
        done \
     && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update \
     && download_kicad_deb() { \
-        local artifact_url="$1" output="$2" source_package="$3"; \
-        local artifact="${artifact_url##*/}"; \
-        local pool_url="https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/ubuntu/pool/main/k/${source_package}/${artifact}"; \
+        kicad_artifact="${1##*/}"; \
+        kicad_pool_url="https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/ubuntu/pool/main/k/${3}/${kicad_artifact}"; \
         if curl --fail --location --silent --show-error \
             --retry 2 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
-            --output "$output" \
-            "$pool_url"; then \
+            --output "$2" \
+            "$kicad_pool_url"; then \
             return 0; \
         fi; \
         curl --fail --location --silent --show-error \
             --retry 8 --retry-delay 20 --retry-max-time 600 --retry-all-errors \
-            --output "$output" \
-            "$artifact_url"; \
+            --output "$2" \
+            "$1"; \
     } \
     && download_kicad_deb \
         "${KICAD_NIGHTLY_DEB_URL}" \
