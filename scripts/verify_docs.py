@@ -3,11 +3,27 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_deepwiki() -> list[str]:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_deepwiki.py")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0:
+        return []
+    detail = (result.stderr or result.stdout).strip().splitlines()
+    return [detail[-1] if detail else "DeepWiki config validation failed"]
+
+
 LINK_PATTERN = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 
 
@@ -38,7 +54,7 @@ def check_adr_index() -> list[str]:
 
 
 def main() -> int:
-    errors = check_links() + check_adr_index()
+    errors = check_links() + check_adr_index() + check_deepwiki()
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
