@@ -7,14 +7,17 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("check_deepwiki", ROOT / "scripts/check_deepwiki.py")
+assert SPEC is not None
 CHECK = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader is not None
-SPEC.loader.exec_module(CHECK)
+LOADER = SPEC.loader
+assert LOADER is not None
+LOADER.exec_module(CHECK)
 
 GUIDANCE = (
     "Use these files as the factual base before summarizing; "
@@ -23,7 +26,7 @@ GUIDANCE = (
 SOURCE_NOTE = f"Primary sources: `README.md`. {GUIDANCE}"
 
 
-def minimal_config() -> dict:
+def minimal_config() -> dict[str, Any]:
     return {
         "repo_notes": [],
         "pages": [
@@ -73,7 +76,7 @@ def test_minimal_config_boundary() -> None:
         {"content": "valid", "author": ""},
     ],
 )
-def test_rejects_invalid_note_shapes(note) -> None:
+def test_rejects_invalid_note_shapes(note: object) -> None:
     config = minimal_config()
     config["pages"][0]["page_notes"][1] = note
     with pytest.raises(ValueError):
