@@ -94,7 +94,7 @@
       "purpose": "Parent page for the authoritative contracts, generated projections, provenance envelopes, sister liaison, and record protocols that define the repository's data flow.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/brief.py`, `src/circuit/partspec.py`, `docs/contracts.md`, `docs/modules.md`, `src/circuit/liaison.py`, `src/circuit/records.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/brief.py` — Machine-readable design brief models and helpers. | `src/circuit/partspec.py` — Agent-authored part specifications and deterministic datasheet checks. | `src/circuit/liaison.py` — Sister Liaison Protocol (SLP) v2 — circuit's local strict mirror. UX-creator writes ``liaison/<id>.ux-request.json``; this plugin answers with ``liaison/<id>.ux-response.json`` beside it. This module is a local mirror of the v2 contract — it imports no…"
+          "content": "Primary sources: `src/circuit/brief.py`, `src/circuit/partspec.py`, `docs/contracts.md`, `docs/modules.md`, `src/circuit/liaison.py`, `src/circuit/records.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "This is a router page, not a duplicate of the child pages. State the central rule that inputs are authoritative and generated artifacts are projections, then direct readers to the exact child for each protocol family."
@@ -102,14 +102,15 @@
         {
           "content": "Use a compact flow diagram or ordered chain if useful: authoritative input -> validation -> deterministic projection/gate -> report/evidence -> sister handoff -> record/reconciliation."
         }
-      ]
+      ],
+      "parent": "Overview"
     },
     {
       "title": "Authoritative Contract Schema",
       "purpose": "Document DesignBrief, PartSpec, connectivity, pinout, stackup, library evidence, confidential datasheets, provenance, validation strictness, and authoritative input relationships.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/brief.py`, `src/circuit/partspec.py`, `docs/contracts.md`, `docs/modules.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/brief.py` — Machine-readable design brief models and helpers. | `src/circuit/partspec.py` — Agent-authored part specifications and deterministic datasheet checks."
+          "content": "Primary sources: `src/circuit/brief.py`, `src/circuit/partspec.py`, `docs/contracts.md`, `docs/modules.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "The brief and library evidence are authoritative inputs, while KiCad outputs and reports are generated artifacts. Human review requests and confidential datasheet handling are explicit evidence paths, not informal side channels."
@@ -125,7 +126,7 @@
       "purpose": "Catalog generated outputs, manifests, reports, provenance sidecars, hash bindings, determinism requirements, and the rule that generated artifacts are regenerated rather than edited.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/authoring.py`, `src/circuit/gerber.py`, `src/circuit/report.py`, `src/circuit/drawing_sheet.py`, `src/circuit/fit_sheet.py`, `src/circuit/raster.py`, `src/circuit/model3d.py`, `src/circuit/visionread.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/authoring.py` — Blind, hash-sealed dual authoring for datasheet-derived PartSpecs. | `src/circuit/gerber.py` — Fail-closed parsers for the KiCad Gerber and Excellon subset used by export checks. | `src/circuit/report.py` — Design report construction from deterministic gate results."
+          "content": "Primary sources: `src/circuit/authoring.py`, `src/circuit/gerber.py`, `src/circuit/report.py`, `src/circuit/drawing_sheet.py`, `src/circuit/fit_sheet.py`, `src/circuit/raster.py`, `src/circuit/model3d.py`, `src/circuit/visionread.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "Be precise about artifact classes: byte-deterministic projections, verdict reports, image/render outputs, and append-only evidence are not interchangeable. A hash or manifest proves identity and freshness, not correctness by itself."
@@ -141,7 +142,7 @@
       "purpose": "Document imports, exports, interchange envelopes, SLP v2 request/response lifecycle, response reconciliation, ownership rules, and the prohibition on importing sister Python packages.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/liaison.py`, `src/circuit/firmware.py`, `src/circuit/enclosure.py`, `src/circuit/connectivity.py`, `src/circuit/_envelope.py`, `docs/sister-cooperation.md`, `docs/sister-cooperation.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/liaison.py` — Sister Liaison Protocol (SLP) v2 — circuit's local strict mirror. UX-creator writes ``liaison/<id>.ux-request.json``; this plugin answers with ``liaison/<id>.ux-response.json`` beside it. This module is a local mirror of the v2 contract — it imports no… | `src/circuit/firmware.py` — Firmware link: MCU pin connectivity out, firmware pin map check in. ``<design>.firmware.json`` (CircuitFirmwareConnectivity) lists, for every part marked ``mcu`` in the brief, each connected pin with its net, signal class, voltage and (when an authoritative… | `src/circuit/enclosure.py` — Part height and edge-connector gate against the hash-pinned mech board envelope. mechanical-agent exports ``*.mech-board-envelope.json``: the board size and mount holes its standoffs expect, the part height allowed above and below the board, and each…"
+          "content": "Primary sources: `src/circuit/liaison.py`, `src/circuit/firmware.py`, `src/circuit/enclosure.py`, `src/circuit/connectivity.py`, `src/circuit/_envelope.py`, `docs/sister-cooperation.md`, `docs/sister-cooperation.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "Distinguish transport validation from semantic completion. `answered` means a response exists and parses; `done` or equivalent completion requires the responder's declared status, passing gate evidence, artifact hashes, and reconciliation. Also distinguish change requests from direct edits: sisters never edit each other's authoritative inputs."
@@ -157,7 +158,7 @@
       "purpose": "Explain VRP v2 decisions, impressions, vision reviews, read receipts, reconciles, hash chaining/deduplication, blind-review isolation, and why advisory records never override deterministic gates.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/records.py`, `src/circuit/_vrp.py`, `docs/records-and-vision.md`, `docs/records-and-vision.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/records.py` — Typed writers for the VibeBB Record Protocol (VRP) v2. Every sibling plugin keeps the same append-only logs under ``observations/<plugin>/`` (see ``docs/records-protocol.md``). The rules live in ``_vrp.py``, a byte-identical copy of the stdlib hook module… | `src/circuit/_vrp.py` — VibeBB Record Protocol (VRP) v2 — stdlib rules shared by every plugin. Append-only JSONL logs live under ``<records_dir>`` (from the plugin's ``hooks/records-policy.json``, normally ``observations/<plugin>``): * ``decisions.jsonl`` — design decisions with…"
+          "content": "Primary sources: `src/circuit/records.py`, `src/circuit/_vrp.py`, `docs/records-and-vision.md`, `docs/records-and-vision.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "Records are evidence and audit history, not verdict authority. Vision observations must be bound to a concrete artifact and hash where required; blind reviewers must not read earlier impressions. Missing records create record debt or review gaps but do not magically invalidate a deterministic artifact unless the repository's hook/gate says so."
@@ -181,36 +182,24 @@
         {
           "content": "Use the child pages rather than embedding every module. Highlight where standard-library-only code is required and where pydantic/mcp or external subprocesses are allowed."
         }
-      ]
-    },
-    {
-      "title": "CLI and Doctor Surface",
-      "purpose": "Document command-line entry points, doctor/environment probes, JSON output conventions, exit/failure behavior, workspace path validation, and how plugin commands reach the CLI.",
-      "page_notes": [
-        {
-          "content": "Primary sources: `src/circuit/cli.py`, `src/circuit/doctor.py`, `src/circuit/apiserver.py`, `src/circuit/__main__.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/cli.py` — circuit command line interface. Subcommands: doctor probe the tool environment (JSON verdict) intake validate an intake.json against a design brief (JSON verdict) sch-lint lint a .kicad_sch for readability defects (JSON verdict) datasheet-revision-check… | `src/circuit/doctor.py` — Installation diagnostics for the circuit plugin. | `src/circuit/apiserver.py` — Lifecycle management for a headless KiCad API server."
-        },
-        {
-          "content": "A doctor probe reports capability or environment health; it does not authorize skipping a required gate. CLI JSON output is machine-facing evidence, so document exact subcommands and failure semantics rather than paraphrasing help text."
-        },
-        {
-          "content": "Connect each important CLI command to the slash command or launcher path that invokes it. State which commands are local diagnostics, which mutate the workspace, and which only read or validate evidence."
-        }
       ],
-      "parent": "Core Engine and Domain Logic"
+      "parent": "Overview"
     },
     {
-      "title": "MCP Server and Tool Boundary",
-      "purpose": "Document the MCP server or equivalent tool surface, schemas, tool arguments, stdio/runtime boundary, workspace access, and what authority the transport does not have.",
+      "title": "CLI, MCP, and Doctor Surface",
+      "purpose": "Document command-line entry points, doctor/environment probes, MCP or script tool surfaces, JSON output conventions, exit/failure behavior, workspace path validation, and how plugin commands reach deterministic execution.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/mcp_server.py`, `src/circuit/mcp_konnect.py`, `src/circuit/mcp_collect.py`, `src/circuit/mcp_args.py`, `docs/konnect-tools.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/mcp_server.py` — Low-level stdio MCP server for circuit operations."
+          "content": "Primary sources: `src/circuit/cli.py`, `src/circuit/doctor.py`, `src/circuit/apiserver.py`, `src/circuit/__main__.py`, `src/circuit/mcp_server.py`, `src/circuit/mcp_konnect.py`, `src/circuit/mcp_collect.py`, `src/circuit/mcp_args.py`, `docs/konnect-tools.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "The MCP layer exposes deterministic entry points over stdio; it does not become a second judgement engine. Tool arguments are validated, outputs mirror CLI verdicts, and missing evidence remains unknown/fail-closed rather than being reinterpreted by the transport."
+          "content": "A doctor probe reports capability or environment health; it does not authorize skipping a required gate. CLI and MCP outputs are machine-facing evidence, so document exact commands, schemas, workspace confinement, and failure semantics rather than paraphrasing help text.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Explain the relationship between MCP tools, CLI subcommands, launcher execution, and hooks. If no MCP server exists, say so explicitly and document the actual CLI/script tool boundary instead of inventing one."
+          "content": "Explain how slash commands, launchers, CLI subcommands, MCP tools or scripts, and hooks connect. If this plugin has no separate MCP server, state that explicitly instead of inventing one.",
+          "author": "VibeBB maintainers"
         }
       ],
       "parent": "Core Engine and Domain Logic"
@@ -220,7 +209,7 @@
       "purpose": "Explain deterministic gate checks, report schemas, pass/fail/unknown semantics, negative tests, stale-input detection, evidence limits, and the exact boundaries of what a passing report proves.",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/kicad_cli.py`, `src/circuit/sch_lint.py`, `src/circuit/dft.py`, `src/circuit/derating.py`, `src/circuit/report.py`, `tests`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/kicad_cli.py` — Fail-closed wrappers around kicad-cli. | `src/circuit/sch_lint.py` — Deterministic readability lint for .kicad_sch files. | `src/circuit/dft.py` — Test-point access gate against the hash-pinned prodeng factory test spec. Every net the factory test touches (FTM interface nets and command ``measures_nets``) must exist in the brief and carry at least one test point: a part whose footprint comes from…"
+          "content": "Primary sources: `src/circuit/kicad_cli.py`, `src/circuit/sch_lint.py`, `src/circuit/dft.py`, `src/circuit/derating.py`, `src/circuit/report.py`, `tests`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "ERC/DRC verdicts come from deterministic tool output, especially KiCad CLI JSON and repository checks — not LLM statements or Konnect descriptions. Missing tools, invalid JSON, failed subprocesses, stale library evidence, and unexecuted checks fail closed."
@@ -232,68 +221,99 @@
       "parent": "Core Engine and Domain Logic"
     },
     {
-      "title": "Authoring and Analysis Pipeline",
-      "purpose": "Explain schematic/PCB authoring, connectivity and placement, netlist and S-expression handling, land pattern/rule profiles, routing integration, library reuse, and the Konnect subprocess boundary.",
+      "title": "Design Brief, Intake, and Confidentiality Boundaries",
+      "purpose": "Document circuit design briefs, intake provenance, confidential input handling, human requests, and the authoritative start of an electrical design.",
+      "parent": "Core Engine and Domain Logic",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/authoring.py`, `src/circuit/connplace.py`, `src/circuit/netlist.py`, `src/circuit/landpattern.py`, `src/circuit/ruleprofile.py`, `src/circuit/sexpr.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/authoring.py` — Blind, hash-sealed dual authoring for datasheet-derived PartSpecs. | `src/circuit/connplace.py` — Connector mating-envelope and board-edge placement checks. | `src/circuit/netlist.py` — Minimal fail-closed parser for KiCad's s-expression netlist."
+          "content": "Primary sources: `src/circuit/brief.py`, `src/circuit/intake.py`, `src/circuit/confidential.py`, `src/circuit/humanrequest.py`, `docs/contracts.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Konnect and KiCad are external subprocess/tool boundaries. Do not describe AGPL/GPL components as imported Python libraries or as advisory replacements for deterministic ERC/DRC evidence."
+          "content": "Explain how requirements, constraints, provenance, and confidentiality labels enter the design process and become authoritative inputs for downstream schematic and layout work.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Describe the pipeline in input-to-output order and name the data objects passed between stages. Separate deterministic transformation from advisory agent judgment and make clear which steps are subprocesses or external tools."
+          "content": "Do not leak confidential requirements into public artifacts or infer missing electrical constraints. Human requests must state evidence, risk, recommendation, and alternatives explicitly.",
+          "author": "VibeBB maintainers"
         }
-      ],
-      "parent": "Core Engine and Domain Logic"
+      ]
     },
     {
-      "title": "Export, Render, and Projection Pipeline",
-      "purpose": "Document Gerber/fabrication/assembly outputs, ISO 7200 drawing sheets, STEP/3D models, raster/vision lanes, pinout/fit sheets, manifests, and provenance.",
+      "title": "Part Libraries, Datasheets, and Evidence Review",
+      "purpose": "Document part library ingestion, datasheet evidence, library reuse/review/verification, vision assistance, alternates, and revision monitoring.",
+      "parent": "Core Engine and Domain Logic",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/gerber.py`, `src/circuit/fabrication.py`, `src/circuit/assembly.py`, `src/circuit/drawing_sheet.py`, `src/circuit/model3d.py`, `src/circuit/raster.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/gerber.py` — Fail-closed parsers for the KiCad Gerber and Excellon subset used by export checks. | `src/circuit/fabrication.py` — Bare-board fabrication spec checked against the authored KiCad PCB. The brief ``fabrication`` section is the fab-note source. Copper layer count and board thickness are read from the ``.kicad_pcb``; a mismatch fails and an unreadable or silent board is… | `src/circuit/assembly.py` — PCB assembly handoff for production-engineering-agent (``*.circuit-assembly.json``). Each placed footprint carries its KiCad mount attribute (``smd`` or ``through_hole``), board side and DNP flag so prodeng can bind every populated part to an SMT or THT…"
+          "content": "Primary sources: `src/circuit/libraries.py`, `src/circuit/datasheet.py`, `src/circuit/libreview.py`, `src/circuit/libverify.py`, `src/circuit/revwatch.py`, `docs/modules.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Fabrication outputs and drawing images are projections of design state. Vision lanes inspect evidence but cannot change ERC/DRC or library-gate verdicts. STEP/model checks do not prove final mechanical assembly unless the exact interchange says so."
+          "content": "Describe how parts and library elements are sourced, reviewed, verified, and connected to datasheet evidence before they can influence a design.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Cross-link the visual/advisory review path: renders are evidence for review, not gate authority unless a deterministic lint/check reads them. Note deterministic byte stability, image provenance, and any external renderer subprocess requirements."
+          "content": "Library vision or LLM review is advisory. A part presence in a library does not prove correctness for the design, current datasheet revision, availability, or compliance.",
+          "author": "VibeBB maintainers"
         }
-      ],
-      "parent": "Core Engine and Domain Logic"
+      ]
     },
     {
-      "title": "KiCad Authoring, Konnect, and Routing",
-      "purpose": "Document KiCad 11 headless usage, schematic authoring, PCB connectivity/placement, Konnect MCP integration, FreeRouting/Java runtime, S-expression handling, ERC/DRC, and render/diff workflows.",
+      "title": "Connectivity, Schematic Authoring, and Netlists",
+      "purpose": "Document connectivity modeling, schematic authoring, netlist generation, pinout/package data, schematic lint, and ERC-oriented evidence.",
+      "parent": "Core Engine and Domain Logic",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/kicad_cli.py`, `src/circuit/mcp_konnect.py`, `src/circuit/authoring.py`, `src/circuit/connplace.py`, `src/circuit/netlist.py`, `src/circuit/sexpr.py`, `src/circuit/ruleprofile.py`, `docs/konnect-tools.md`, `docs/adr/ADR-0021-openj9-freerouting-runtime.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/kicad_cli.py` — Fail-closed wrappers around kicad-cli. | `src/circuit/authoring.py` — Blind, hash-sealed dual authoring for datasheet-derived PartSpecs. | `src/circuit/connplace.py` — Connector mating-envelope and board-edge placement checks."
+          "content": "Primary sources: `src/circuit/connectivity.py`, `src/circuit/authoring.py`, `src/circuit/netlist.py`, `src/circuit/pinout.py`, `src/circuit/sch_lint.py`, `src/circuit/kicad_cli.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Konnect can advise or manipulate through its tool boundary, but authoritative ERC/DRC evidence still comes from deterministic KiCad CLI/repository gates. External tools are subprocesses with license boundaries."
+          "content": "Trace the path from design intent and parts into connectivity, schematic entities, netlists, and machine-checkable ERC inputs.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Cross-link to ADRs on KiCad nightly, Konnect, OpenJ9 FreeRouting, render surfaces, and verification. State which tests require the container image."
+          "content": "ERC or netlist generation proves only the exact artifact and tool lane that ran. Do not treat a schematic projection as the editable source or as layout correctness evidence.",
+          "author": "VibeBB maintainers"
         }
-      ],
-      "parent": "Core Engine and Domain Logic"
+      ]
     },
     {
-      "title": "Part Libraries, Datasheets, and Evidence",
-      "purpose": "Document symbol/footprint libraries, PartSpec, datasheet/pinout oracles, library authoring/review/test boards, KLC checks, alternates, confidential datasheets, human requests, and release evidence.",
+      "title": "Board Geometry, Placement, Konnect, and Routing",
+      "purpose": "Document board geometry, enclosure constraints, component placement, Konnect integration, routing inputs, and mechanical/electrical boundary conditions.",
+      "parent": "Core Engine and Domain Logic",
       "page_notes": [
         {
-          "content": "Primary sources: `src/circuit/libraries.py`, `src/circuit/libitems.py`, `src/circuit/libverify.py`, `src/circuit/libreview.py`, `src/circuit/libtestboard.py`, `src/circuit/partspec.py`, `src/circuit/datasheet.py`, `src/circuit/pinout.py`, `src/circuit/confidential.py`, `src/circuit/humanrequest.py`, `libraries`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `src/circuit/libraries.py` — Deterministic KiCad symbol, footprint, and pin resolution. | `src/circuit/libitems.py` — Strict readers for KiCad footprint and symbol library items. | `src/circuit/libverify.py` — Verification of authored KiCad symbols, footprints, models, and provenance."
+          "content": "Primary sources: `src/circuit/board_geometry.py`, `src/circuit/connplace.py`, `src/circuit/enclosure.py`, `src/circuit/mcp_konnect.py`, `src/circuit/occt.py`, `docs/konnect-tools.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Library evidence has provenance and review status. A symbol/footprint existing in a library does not prove pinout correctness, datasheet compliance, or human approval where required. Confidential datasheets follow explicit handling rules and are never committed as secrets."
+          "content": "Explain how board outlines, mechanical envelopes, placement constraints, and external routing tools are orchestrated without importing copyleft code.",
+          "author": "VibeBB maintainers"
         },
         {
-          "content": "Connect to ADRs 0025-0033, library vision oracles, KLC test boards, human-review gates, and firmware pinmap interchange. Make the evidence hierarchy explicit."
+          "content": "Konnect and geometric outputs are tool outputs in a bounded lane. They do not prove manufacturability, signal integrity, thermal safety, or final DRC compliance without their own gates.",
+          "author": "VibeBB maintainers"
         }
-      ],
-      "parent": "Core Engine and Domain Logic"
+      ]
+    },
+    {
+      "title": "Fabrication, Assembly, DFT, and Production Exports",
+      "purpose": "Document fabrication and assembly outputs, Gerber/data exports, DFT, derating, drawing sheets, title blocks, and manufacturing-oriented evidence.",
+      "parent": "Core Engine and Domain Logic",
+      "page_notes": [
+        {
+          "content": "Primary sources: `src/circuit/fabrication.py`, `src/circuit/assembly.py`, `src/circuit/dft.py`, `src/circuit/gerber.py`, `src/circuit/derating.py`, `src/circuit/drawing_sheet.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone.",
+          "author": "VibeBB maintainers"
+        },
+        {
+          "content": "Catalog production-facing exports and checks, including what each artifact contains and how it traces back to the authoritative design inputs.",
+          "author": "VibeBB maintainers"
+        },
+        {
+          "content": "Generated manufacturing files are projections. They are not fabrication approval, certification evidence, or proof that a board was manufactured and tested.",
+          "author": "VibeBB maintainers"
+        }
+      ]
     },
     {
       "title": "OpenHands and AgentCanvas Plugin",
@@ -308,7 +328,8 @@
         {
           "content": "Use the child pages for each asset class. Mention installation modes and versioned release verification only at the boundary level."
         }
-      ]
+      ],
+      "parent": "Overview"
     },
     {
       "title": "Agents and Delegation",
@@ -363,7 +384,7 @@
       "purpose": "Document lifecycle hooks by event and effect: session start, intake, pre-tool rails, generated-artifact protection, vision/image records, stop status, record debt, and shared versus repo-specific hooks.",
       "page_notes": [
         {
-          "content": "Primary sources: `plugins/circuit/hooks/hooks.json`, `plugins/circuit/hooks/records-policy.json`, `plugins/circuit/hooks/scripts/_provenance.py`, `plugins/circuit/hooks/scripts/_records.py`, `plugins/circuit/hooks/scripts/blind_guard.py`, `plugins/circuit/hooks/scripts/ensure_agent_profiles.py`, `plugins/circuit/hooks/scripts/ensure_llm_profiles.py`, `plugins/circuit/hooks/scripts/ensure_part_author_profiles.py`, `plugins/circuit/hooks/scripts/guard_author_lane.py`, `plugins/circuit/hooks/scripts/intake_attachments.py`, `plugins/circuit/hooks/scripts/protect_libraries.py`, `plugins/circuit/hooks/scripts/record_authoring_commit.py`, `plugins/circuit/hooks/scripts/record_human_response.py`, `plugins/circuit/hooks/scripts/record_image_observation.py`, `plugins/circuit/hooks/scripts/record_library_review.py`, `plugins/circuit/hooks/scripts/record_vision_tool_event.py`, `plugins/circuit/hooks/scripts/report_design_status.py`, `plugins/circuit/hooks/scripts/require_records.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `plugins/circuit/hooks/scripts/_provenance.py` — Shared helpers for provenance binding in JSONL observation hooks. | `plugins/circuit/hooks/scripts/_records.py` — Canonical stdlib VRP v2 rules for append-only JSONL record logs, validation, hashing, and deduplication. | `plugins/circuit/hooks/scripts/blind_guard.py` — Keeps a blind reviewer isolated by denying reads of earlier reviews and impressions; the guarding hook is declared only by the blind-review agent."
+          "content": "Primary sources: `plugins/circuit/hooks/hooks.json`, `plugins/circuit/hooks/records-policy.json`, `plugins/circuit/hooks/scripts/_provenance.py`, `plugins/circuit/hooks/scripts/_records.py`, `plugins/circuit/hooks/scripts/blind_guard.py`, `plugins/circuit/hooks/scripts/ensure_agent_profiles.py`, `plugins/circuit/hooks/scripts/ensure_llm_profiles.py`, `plugins/circuit/hooks/scripts/ensure_part_author_profiles.py`, `plugins/circuit/hooks/scripts/guard_author_lane.py`, `plugins/circuit/hooks/scripts/intake_attachments.py`, `plugins/circuit/hooks/scripts/protect_libraries.py`, `plugins/circuit/hooks/scripts/record_authoring_commit.py`, `plugins/circuit/hooks/scripts/record_human_response.py`, `plugins/circuit/hooks/scripts/record_image_observation.py`, `plugins/circuit/hooks/scripts/record_library_review.py`, `plugins/circuit/hooks/scripts/record_vision_tool_event.py`, `plugins/circuit/hooks/scripts/report_design_status.py`, `plugins/circuit/hooks/scripts/require_records.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "Hooks enforce narrow deterministic rails; they are not a general security analyzer. Shared canonical hooks must stay synchronized across the family, while repo-specific hooks intentionally differ. Hook denial or record enforcement does not replace a domain gate."
@@ -379,7 +400,7 @@
       "purpose": "Explain how plugin commands resolve the package/image, Docker-only or stdlib-only execution, release-image verification, workspace registry/broker behavior, host-mode exceptions, and failure modes.",
       "page_notes": [
         {
-          "content": "Primary sources: `plugins/circuit/scripts/circuit_launcher.py`, `plugins/circuit/scripts/circuit_release_image.py`, `plugins/circuit/scripts/workspace_broker.py`, `plugins/circuit/skills`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `plugins/circuit/scripts/circuit_launcher.py` — Resolve the circuit package and tools image, then exec inside Docker. Plugin installs update the assets under plugins/circuit but do not reinstall the `circuit` Python package, and the host interpreter is not guaranteed to carry the package dependencies or… | `plugins/circuit/scripts/circuit_release_image.py` — Resolve and authenticate the tools image for a published Electrical Circuit version. | `plugins/circuit/scripts/workspace_broker.py` — AgentCanvas registry validation and local MCP stdio routing."
+          "content": "Primary sources: `plugins/circuit/scripts/circuit_launcher.py`, `plugins/circuit/scripts/circuit_release_image.py`, `plugins/circuit/scripts/workspace_broker.py`, `plugins/circuit/skills`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "The launcher is a boundary, not the product logic. It resolves the correct runtime and fails closed when the pinned image or package cannot be found. Any host mode is explicit developer behavior, never an invisible fallback."
@@ -403,7 +424,8 @@
         {
           "content": "Direct readers to the three child pages: image contents/build, digest/attestation/SBOM, and hardening/vulnerability/license controls."
         }
-      ]
+      ],
+      "parent": "Overview"
     },
     {
       "title": "Tools Image Contents and Build",
@@ -426,7 +448,7 @@
       "purpose": "Explain digest pinning, image-digests.json/tools-image.json ownership, release-image verification, Sigstore/GitHub attestation, package-level SPDX SBOM, and what each artifact proves.",
       "page_notes": [
         {
-          "content": "Primary sources: `docker/image-digests.json`, `scripts/print_locked_image.py`, `scripts/pull_locked_image.py`, `scripts/package_level_sbom.py`, `scripts/validate_release_candidate.py`, `plugins/circuit/scripts/circuit_release_image.py`, `scripts/validate_release_candidate.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `scripts/print_locked_image.py` — Print a digest-pinned image reference from the repository lock. | `scripts/pull_locked_image.py` — Pull a digest-pinned image from the repository lock. | `scripts/validate_release_candidate.py` — Resolve a gated Electrical Circuit image candidate for the tagged version."
+          "content": "Primary sources: `docker/image-digests.json`, `scripts/print_locked_image.py`, `scripts/pull_locked_image.py`, `scripts/package_level_sbom.py`, `scripts/validate_release_candidate.py`, `plugins/circuit/scripts/circuit_release_image.py`, `scripts/validate_release_candidate.py`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "A digest lock pins identity; attestation proves the published artifact chain; SBOM supports supply-chain review. None of these alone proves functional correctness. Do not describe checked-in development pins as rewritten by normal feature PRs if the publisher owns them."
@@ -442,7 +464,7 @@
       "purpose": "Document Trivy gates, SARIF/code scanning, container hardening audits, license/notice controls, dependency update surveillance, deferrals, and approved exceptions.",
       "page_notes": [
         {
-          "content": "Primary sources: `scripts/trivy_gate_triage.py`, `scripts/check_dependency_updates.py`, `scripts/dependency_update_deferrals.json`, `THIRD_PARTY_NOTICES.md`, `.trivyignore`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `scripts/trivy_gate_triage.py` — Triage Trivy image-gate findings for the publish workflows. Reads a Trivy JSON report (from ``trivy image --format json``) and groups HIGH/CRITICAL findings into the handling buckets the family uses: - ``re-resolve``: packages inside the OpenHands SDK… | `scripts/check_dependency_updates.py` — Report dependency updates without modifying repository source files. Surfaces checked: KiCad nightly package pins from the kicad-dev-nightly PPA (resolute Packages.gz index), Dockerfile ARG pins checked against GitHub releases (Konnect, FreeRouting, Semeru…"
+          "content": "Primary sources: `scripts/trivy_gate_triage.py`, `scripts/check_dependency_updates.py`, `scripts/dependency_update_deferrals.json`, `THIRD_PARTY_NOTICES.md`, `.trivyignore`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "Vulnerability and license controls are policy gates with explicit waivers or deferrals, not informal judgment. Do not hide known upstream limitations; state whether a finding is fixed, deferred, waived, or not applicable."
@@ -466,14 +488,15 @@
         {
           "content": "Emphasize the difference between local verification, PR CI, locked-image e2e, release verification, and user/physical validation."
         }
-      ]
+      ],
+      "parent": "Overview"
     },
     {
       "title": "Tests, verify_all, and Coverage",
       "purpose": "Document unit/integration tests, verify_all stages/groups/shards, structural coverage ratchets, mutation probes, plugin-load checks, docs checks, negative tests, and how to choose the smallest useful verification.",
       "page_notes": [
         {
-          "content": "Primary sources: `tests`, `scripts/verify_all.py`, `scripts/e2e_authoring.py`, `scripts/check_plugin_load.py`, `scripts/verify_all.py`, `scripts/structural_coverage.py`, `scripts/check_plugin_load.py`, `scripts/mutation_probe.py`, `tests`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `scripts/verify_all.py` — Run the canonical repository verification stages. Commands declared `barrier=True` always run alone in declaration order; consecutive non-barrier commands run in parallel up to `--jobs` workers. `--group`, `--match`, and `--shard K/N` select subsets so CI can… | `scripts/e2e_authoring.py` — Run the deterministic design-brief authoring flow. | `scripts/check_plugin_load.py` — Load plugins/circuit through the OpenHands SDK plugin loader and assert the expected agents, skills, commands, hooks, and manifest version. Exits 0 on success and prints a one-line summary; exits 1 listing every mismatch. Intended for the `plugin-load` CI job…"
+          "content": "Primary sources: `tests`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "A skipped test is not evidence. Coverage floors measure structural execution, not product correctness. Plugin-load checks prove asset registration, not a completed domain workflow. Match the verification claim to the exact revision and lane that ran."
@@ -489,7 +512,7 @@
       "purpose": "Document CI workflows, required checks, workflow lint/security, image publishing, release approvals/versioning, post-merge boundaries, maintenance automations, and operational runbooks.",
       "page_notes": [
         {
-          "content": "Primary sources: `.github/workflows/cache-sweep.yml`, `.github/workflows/check-dependency-updates.yml`, `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `.github/workflows/container-audit.yml`, `.github/workflows/dependency-review.yml`, `.github/workflows/ghcr-tag-retention.yml`, `.github/workflows/locked-image-check.yml`, `.github/workflows/main-ci-failure-issue.yml`, `.github/workflows/mutation.yml`, `.github/workflows/pr-branch-cleanup.yml`, `.github/workflows/publish-circuit-images.yml`, `.github/workflows/release.yml`, `.github/workflows/scorecard.yml`, `.github/workflows/workflow-lint.yml`, `docs/operations.md`, `scripts/validate_release.sh`, `scripts/validate_release_candidate.py`, `automations/README.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone. Key module intent: `scripts/validate_release_candidate.py` — Resolve a gated Electrical Circuit image candidate for the tagged version."
+          "content": "Primary sources: `.github/workflows/cache-sweep.yml`, `.github/workflows/check-dependency-updates.yml`, `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `.github/workflows/container-audit.yml`, `.github/workflows/dependency-review.yml`, `.github/workflows/ghcr-tag-retention.yml`, `.github/workflows/locked-image-check.yml`, `.github/workflows/main-ci-failure-issue.yml`, `.github/workflows/mutation.yml`, `.github/workflows/pr-branch-cleanup.yml`, `.github/workflows/publish-circuit-images.yml`, `.github/workflows/release.yml`, `.github/workflows/scorecard.yml`, `.github/workflows/workflow-lint.yml`, `docs/operations.md`, `scripts/validate_release.sh`, `scripts/validate_release_candidate.py`, `automations/README.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "Required-check behavior is operational truth: a skipped job may satisfy a check, workflow_dispatch does not necessarily satisfy PR rules, and release/publish steps often have main-only or approval boundaries. Do not claim post-merge or production verification from a PR lane alone."
@@ -505,7 +528,7 @@
       "purpose": "Map worked examples, architecture decision records, research notes, feature evaluations, glossaries, and improvement notes; explain which are normative, historical, or exploratory.",
       "page_notes": [
         {
-          "content": "Primary sources: `tests/data`, `fixtures`, `docs/adr`, `docs/research`, `docs/improvement-notes.md`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
+          "content": "Primary sources: `tests/data`, `fixtures`, `docs/adr`, `docs/research`. Use these files as the factual base before summarizing; do not infer behavior from file names alone."
         },
         {
           "content": "ADRs explain decisions and constraints but are not all equally current; research/evaluation notes may be exploratory or negative results. Examples demonstrate supported flows only for the inputs they actually use. Do not treat roadmap or research text as shipped behavior."
