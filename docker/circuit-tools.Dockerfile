@@ -109,6 +109,10 @@ RUN grep -q "^URIs: http://security\.ubuntu\.com/ubuntu" \
         /tmp/kicad-nightly.deb \
         /tmp/kicad-nightly-symbols.deb \
         /tmp/kicad-nightly-footprints.deb \
+    && apt-mark hold \
+        kicad-nightly \
+        kicad-nightly-symbols \
+        kicad-nightly-footprints \
     && rm -f /tmp/kicad-nightly*.deb \
     # Apply every Ubuntu security fix published after the pinned base
     # digest so the publish Trivy gate cannot trip on fixable findings
@@ -239,6 +243,9 @@ RUN : "${SECURITY_UPDATE_CACHE_BUSTER}" \
     && for attempt in 1 2 3 4 5; do \
         apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update \
         && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 upgrade -y --no-install-recommends \
+        && dpkg-query -W -f='${Version}' kicad-nightly | grep -Fx "${KICAD_NIGHTLY_VERSION}" \
+        && dpkg-query -W -f='${Version}' kicad-nightly-symbols | grep -Fx "${KICAD_NIGHTLY_SYMBOLS_VERSION}" \
+        && dpkg-query -W -f='${Version}' kicad-nightly-footprints | grep -Fx "${KICAD_NIGHTLY_FOOTPRINTS_VERSION}" \
         && rm -rf /var/lib/apt/lists/* \
         && break; \
         [ "$attempt" = 5 ] && exit 1; \

@@ -2060,4 +2060,6 @@ per-run `SECURITY_UPDATE_CACHE_BUSTER` build argument and the Dockerfile uses it
 in the final apt security-refresh layer. This preserves cache reuse for heavy
 toolchain/dependency layers while preventing a stale cached apt layer from
 hiding security fixes that were published after the pinned base digest. Local
-builds keep the deterministic `local` default.
+builds keep the deterministic `local` default. KiCad nightly packages are held
+and their exact Debian versions are re-verified after that refresh so archive
+upgrades cannot replace the sha256-verified nightly pin.

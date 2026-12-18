@@ -380,6 +380,22 @@ def test_klc_docker_acquisition_uses_verified_git_commit() -> None:
     assert "kicad-library-utils-${KICAD_LIBRARY_UTILS_COMMIT}.tar.gz" not in dockerfile
 
 
+def test_kicad_pins_survive_apt_security_refresh() -> None:
+    dockerfile = Path("docker/circuit-tools.Dockerfile").read_text(encoding="utf-8")
+
+    assert "apt-mark hold" in dockerfile
+    assert "kicad-nightly-symbols" in dockerfile
+    assert "kicad-nightly-footprints" in dockerfile
+    assert (
+        "dpkg-query -W -f='${Version}' kicad-nightly | grep -Fx \"${KICAD_NIGHTLY_VERSION}\""
+        in dockerfile
+    )
+    assert "dpkg-query -W -f='${Version}' kicad-nightly-symbols" in dockerfile
+    assert 'grep -Fx "${KICAD_NIGHTLY_SYMBOLS_VERSION}"' in dockerfile
+    assert "dpkg-query -W -f='${Version}' kicad-nightly-footprints" in dockerfile
+    assert 'grep -Fx "${KICAD_NIGHTLY_FOOTPRINTS_VERSION}"' in dockerfile
+
+
 def test_check_apt_packages_are_unpinned_rows() -> None:
     statuses = check_apt_packages()
     assert [status.name for status in statuses] == ["poppler-utils", "librsvg2-bin"]
