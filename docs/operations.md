@@ -2048,3 +2048,16 @@ When sweeping dependencies to latest releases:
   published wheel and fixes the OCP 7.9.3 regression; upstream OCP 8.0.1.2
   has no corresponding `cadquery-ocp-novtk` wheel, so it is not adoptable yet.
   Semeru remains a runtime-only hash-pinned update with no flag changes.
+
+2026-12-18 publish-gate follow-up: the refreshed Trivy DB reports
+CVE-2026-97044/97047/97048/97049/97050/97053 in Ubuntu's `/usr/bin/pebble`
+binary (stdlib v1.27.3; fixed upstream in Go 1.27.5). The Ubuntu archive has
+not rebuilt pebble with the fixed toolchain, so the IDs are waived to
+2027-03-18 and re-verified on the next ubuntu:26.04 base-digest bump.
+
+2026-12-18 publish-cache hardening: the tools-image publish build now passes a
+per-run `SECURITY_UPDATE_CACHE_BUSTER` build argument and the Dockerfile uses it
+in the final apt security-refresh layer. This preserves cache reuse for heavy
+toolchain/dependency layers while preventing a stale cached apt layer from
+hiding security fixes that were published after the pinned base digest. Local
+builds keep the deterministic `local` default.

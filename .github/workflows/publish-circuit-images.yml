@@ -150,6 +150,7 @@ jobs:
           context: .
           file: docker/circuit-tools.Dockerfile
           build-args: |
+            SECURITY_UPDATE_CACHE_BUSTER=${{ github.run_id }}-${{ github.run_attempt }}
             IMAGE_REVISION=${{ github.sha }}
             CERN_COMMIT=${{ steps.source.outputs.cern_commit }}
           # Trivy gate passes so a failing image never serves it. Dry runs

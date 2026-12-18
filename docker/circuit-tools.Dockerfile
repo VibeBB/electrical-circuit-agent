@@ -230,6 +230,22 @@ RUN if [ -f /usr/share/doc/kicad-nightly-symbols/LICENSE.md ]; then \
     && rm -rf /root/.cache/uv \
     && chown -R circuit:circuit /home/circuit
 
+
+# Refresh apt security fixes after the heavy dependency layers. The publish
+# workflow passes a per-run cache buster so this intentionally cheap layer
+# cannot reuse a stale cached apt archive state.
+ARG SECURITY_UPDATE_CACHE_BUSTER=local
+RUN : "${SECURITY_UPDATE_CACHE_BUSTER}" \
+    && for attempt in 1 2 3 4 5; do \
+        apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update \
+        && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 upgrade -y --no-install-recommends \
+        && rm -rf /var/lib/apt/lists/* \
+        && break; \
+        [ "$attempt" = 5 ] && exit 1; \
+        echo "::warning::apt security-refresh attempt ${attempt} failed; retrying"; \
+        sleep $((attempt * 30)); \
+    done
+
 # Tighten the login.defs umask to 027 (Lynis AUTH-9328): the image has no
 # interactive users, so files created at runtime stay group-readable only.
 RUN printf 'UMASK 027\n' >> /etc/login.defs

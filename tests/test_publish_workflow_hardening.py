@@ -93,3 +93,22 @@ def test_oci_attestations_skip_unresolvable_storage_records() -> None:
                 pushing += 1
                 assert inputs.get("create-storage-record") == "false", name
         assert pushing > 0, name
+
+
+def test_tools_image_busts_stale_apt_security_cache() -> None:
+    for name, text in _publishers():
+        blocks = _step_blocks(text, "uses: docker/build-push-action@")
+        tools_blocks = [
+            block for block in blocks if re.search(r"file:\s*docker/\S*tools\.Dockerfile", block)
+        ]
+        assert tools_blocks, name
+        assert any(
+            "SECURITY_UPDATE_CACHE_BUSTER=${{ github.run_id }}-${{ github.run_attempt }}" in block
+            for block in tools_blocks
+        ), name
+        for block in tools_blocks:
+            match = re.search(r"file:\s*(docker/\S*tools\.Dockerfile)", block)
+            assert match is not None, name
+            dockerfile = (ROOT / match.group(1)).read_text(encoding="utf-8")
+            assert "ARG SECURITY_UPDATE_CACHE_BUSTER=local" in dockerfile, name
+            assert 'RUN : "${SECURITY_UPDATE_CACHE_BUSTER}"' in dockerfile, name

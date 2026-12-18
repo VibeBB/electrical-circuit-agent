@@ -195,3 +195,14 @@ CVE-2026-140249 exp:2026-12-20
 CVE-2026-140250 exp:2026-12-20
 CVE-2026-140251 exp:2026-12-20
 CVE-2026-140252 exp:2026-12-20
+
+# 2026-12-18 publish-gate additions: the refreshed Trivy DB reports
+# a new Go stdlib advisory set in Ubuntu's pebble binary. The archive has
+# not rebuilt pebble with a fixed Go toolchain; re-verify and drop these
+# waivers on the next ubuntu:26.04 base-digest bump.
+CVE-2026-97044 exp:2027-03-18
+CVE-2026-97047 exp:2027-03-18
+CVE-2026-97048 exp:2027-03-18
+CVE-2026-97049 exp:2027-03-18
+CVE-2026-97050 exp:2027-03-18
+CVE-2026-97053 exp:2027-03-18
