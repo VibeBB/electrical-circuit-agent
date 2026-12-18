@@ -405,7 +405,7 @@ def export(
             str(source),
         ]
     elif kind == "fp_svg":
-        # kicad-cli 10.99 resolves the footprint library, so the input must be
+        # kicad-cli resolves the footprint library, so the input must be
         # a library directory containing .kicad_mod files; a bare .kicad_mod
         # file path fails with "Footprint library does not exist".
         args = [

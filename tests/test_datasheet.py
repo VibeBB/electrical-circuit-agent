@@ -2,6 +2,7 @@ import hashlib
 import json
 import stat
 from collections.abc import Sequence
+from importlib.metadata import version as package_version
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -310,7 +311,7 @@ def test_extract_datasheet_writes_manifest_and_both_lanes(
     page = extraction.pages[0]
     assert extraction.artifact_kind == "circuit_datasheet_extraction"
     assert extraction.pdf_sha256 == hashlib.sha256(pdf_path.read_bytes()).hexdigest()
-    assert extraction.tools["pdfplumber"] == "0.11.10"
+    assert extraction.tools["pdfplumber"] == package_version("pdfplumber")
     assert page.vector_objects >= 500
     assert page.drawing_page is True
     assert page.text_layer is True

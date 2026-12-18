@@ -3,7 +3,7 @@
 
 Surfaces checked: KiCad nightly package pins from the kicad-dev-nightly PPA
 (resolute Packages.gz index), Dockerfile ARG pins checked against GitHub
-releases (Konnect, FreeRouting, Semeru JRE), GitLab commit pins (KiCad Library
+release tags (Konnect, FreeRouting, Semeru JRE), GitLab commit pins (KiCad Library
 Utils), unpinned apt packages, the CERN KiCad libraries submodule, direct PyPI
 dependencies (compared against resolved versions in uv.lock), plus uv.lock
 transitive drift via `uv lock --upgrade --dry-run`, the uv required-version pin, Python minor
@@ -184,7 +184,7 @@ def _default_run_uv(command: list[str], cwd: Path) -> str:
         cwd=cwd,
         timeout=SUBPROCESS_TIMEOUT,
     )
-    return result.stdout
+    return result.stdout + result.stderr
 
 
 def _default_list_remote_tags(url: str) -> list[str]:
@@ -245,14 +245,28 @@ def project_data(repo_root: Path) -> dict[str, Any]:
 def project_pins(repo_root: Path) -> dict[str, ProjectDependency]:
     data = project_data(repo_root)
     project = _dict(data.get("project"), "pyproject.toml has no project table")
+    requirements: list[str] = []
+
+    def add_string_list(raw_value: object, source: str) -> None:
+        if not isinstance(raw_value, list):
+            raise ValueError(f"{source} must be a string list")
+        items = cast(list[object], raw_value)
+        if not all(isinstance(item, str) for item in items):
+            raise ValueError(f"{source} must be a string list")
+        requirements.extend(cast(list[str], items))
+
+    add_string_list(project.get("dependencies", []), "project.dependencies")
+    optional = project.get("optional-dependencies", {})
+    if isinstance(optional, dict):
+        for group_name, group in cast(dict[str, object], optional).items():
+            add_string_list(group, f"project.optional-dependencies.{group_name}")
+    groups = data.get("dependency-groups", {})
+    if isinstance(groups, dict):
+        for group_name, group in cast(dict[str, object], groups).items():
+            add_string_list(group, f"dependency-groups.{group_name}")
+
     values: dict[str, ProjectDependency] = {}
-    dependencies_value = project.get("dependencies", [])
-    if not isinstance(dependencies_value, list):
-        raise ValueError("project.dependencies must be a string list")
-    dependencies = cast(list[object], dependencies_value)
-    if not all(isinstance(item, str) for item in dependencies):
-        raise ValueError("project.dependencies must be a string list")
-    for raw in cast(list[str], dependencies):
+    for raw in requirements:
         match = re.match(
             r"^\s*([A-Za-z0-9_.-]+)\s*((?:[<>=!~]=?\s*[0-9][^,\s;]*"
             r"(?:\s*,\s*[<>=!~]=?\s*[0-9][^,\s;]*)*)?)",
@@ -312,6 +326,21 @@ def release_version(tag_name: str, prefix: str) -> str:
     return tag_name.removeprefix(prefix)
 
 
+def latest_prefixed_version(tags: list[str], prefix: str) -> str:
+    versions: list[Version] = []
+    for tag_name in tags:
+        if not tag_name.startswith(prefix):
+            continue
+        raw = tag_name.removeprefix(prefix)
+        try:
+            parsed = Version(raw)
+        except InvalidVersion:
+            continue
+        if not parsed.is_prerelease:
+            versions.append(parsed)
+    return str(max(versions)) if versions else ""
+
+
 def _deferred_version(version: str, prefix: str) -> bool:
     if prefix.endswith(".x"):
         return version.startswith(prefix[:-2] + ".")
@@ -361,8 +390,11 @@ def pypi_status(
     if not candidates:
         raise ValueError(f"PyPI response has no release within specifier for {name}")
     latest_in_range = str(max(candidates))
+    exact_pin = re.fullmatch(r"==\d+(?:\.\d+)*(?:\.\d+)?", dependency.specifier) is not None
+    if exact_pin:
+        latest_in_range = latest_external
     note_parts: list[str] = []
-    if latest_external != latest_in_range:
+    if latest_external != str(max(candidates)) and not exact_pin:
         note_parts.append(f"上限外: {latest_external}")
     outdated = Version(latest_in_range) > Version(current)
     decision = ""
@@ -400,10 +432,11 @@ def check_pypi(
     pins = project_pins(repo_root)
     locked = lock_versions(repo_root)
     statuses: list[Status] = []
-    for name in PYPI_DIRECT:
-        dependency = pins.get(name)
-        if dependency is None:
-            raise ValueError(f"pyproject.toml has no pin for {name}")
+    missing = [name for name in PYPI_DIRECT if name not in pins]
+    if missing:
+        raise ValueError(f"pyproject.toml has no pin for {', '.join(missing)}")
+    for name in sorted(pins):
+        dependency = pins[name]
         current = locked.get(name, dependency.floor)
         if not current:
             raise ValueError(f"dependency {name} has no lock version or specifier floor")
@@ -529,7 +562,22 @@ def check_github_actions(
                 ):
                     tag_cache[repo] = None
             commits = tag_cache[repo]
-            latest = commits.get(tag) if commits else None
+            latest = None
+            latest_tag = ""
+            if commits:
+                versioned: list[tuple[Version, str, str]] = []
+                for tag_name, commit in commits.items():
+                    try:
+                        parsed = Version(tag_name.removeprefix("v"))
+                    except InvalidVersion:
+                        continue
+                    if not parsed.is_prerelease:
+                        versioned.append((parsed, tag_name, commit))
+                if versioned:
+                    _version, latest_tag, latest = max(versioned, key=lambda item: item[0])
+            note = ""
+            if latest and latest_tag != tag:
+                note = f"latest tag {latest_tag}"
             statuses.append(
                 Status(
                     f"Action {action}",
@@ -537,7 +585,7 @@ def check_github_actions(
                     latest or "?",
                     f"{workflow.name}:{tag}",
                     bool(latest) and current != latest,
-                    "" if latest else "fetch failed",
+                    note or ("" if latest else "fetch failed"),
                     fetch_failed=latest is None,
                 )
             )
@@ -583,20 +631,11 @@ def check_git_clones(
     return statuses
 
 
-def _github_release_tag(repo: str, fetch_json: FetchJson) -> str:
-    """Latest release tag of a GitHub repo ("" on fetch failure)."""
-    try:
-        release = fetch_json(f"https://api.github.com/repos/{repo}/releases/latest")
-    except (OSError, ValueError):
-        return ""
-    if not isinstance(release, dict):
-        return ""
-    tag = cast(dict[str, Any], release).get("tag_name")
-    return tag if isinstance(tag, str) else ""
-
-
 def check_workflow_downloads(
-    repo_root: Path, *, fetch_json: FetchJson = _default_json
+    repo_root: Path,
+    *,
+    fetch_json: FetchJson = _default_json,
+    list_remote_tags: ListRemoteTags = _default_list_remote_tags,
 ) -> list[Status]:
     """Direct-download pins inside workflows that no `uses:` line tracks.
 
@@ -632,14 +671,14 @@ def check_workflow_downloads(
         if name in latest_cache:
             return latest_cache[name]
         if name == "Actionlint":
-            value = _github_release_tag("rhysd/actionlint", fetch_json).removeprefix("v")
+            value = _github_latest_tag("rhysd/actionlint", list_remote_tags).removeprefix("v")
         elif name == "Zizmor":
             try:
                 value = _pypi_latest("zizmor", fetch_json)
             except (OSError, ValueError):
                 value = ""
         else:
-            value = _github_release_tag("aquasecurity/trivy", fetch_json).removeprefix("v")
+            value = _github_latest_tag("aquasecurity/trivy", list_remote_tags).removeprefix("v")
         latest_cache[name] = value
         return value
 
@@ -1044,28 +1083,28 @@ def check_kicad_download_pins(repo_root: Path) -> list[Status]:
     return statuses
 
 
-def check_docker_args(repo_root: Path, *, fetch_json: FetchJson = _default_json) -> list[Status]:
+def check_docker_args(
+    repo_root: Path, *, list_remote_tags: ListRemoteTags = _default_list_remote_tags
+) -> list[Status]:
     args = docker_arg_pins(repo_root)
     semeru_major = args.get("SEMERU_JRE_VERSION", "0").split(".")[0]
     statuses: list[Status] = []
     for name, arg_name, repo, prefix in _DOCKER_ARG_UPSTREAMS:
-        release_value = fetch_json(
-            f"https://api.github.com/repos/{repo.format(major=semeru_major)}/releases/latest"
-        )
-        if not isinstance(release_value, dict):
-            raise ValueError(f"{name} release response is malformed")
-        release = cast(dict[str, Any], release_value)
-        if not isinstance(release.get("tag_name"), str):
-            raise ValueError(f"{name} release response is malformed")
-        latest = release_version(str(release["tag_name"]), prefix)
+        try:
+            tags = list_remote_tags(f"https://github.com/{repo.format(major=semeru_major)}")
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            tags = []
+        latest = latest_prefixed_version(tags, prefix)
         current = args.get(arg_name, "")
         statuses.append(
             Status(
                 name,
                 current,
-                latest,
-                "GitHub release",
-                version_tuple(latest) > version_tuple(current),
+                latest or "?",
+                "GitHub release tag",
+                bool(latest) and version_tuple(latest) > version_tuple(current),
+                "" if latest else "fetch failed",
+                fetch_failed=not latest,
             )
         )
     return statuses
@@ -1278,7 +1317,7 @@ def check_dependency_updates(
     statuses = [
         *check_kicad_ppa(repo_root, fetch=fetch),
         *check_kicad_download_pins(repo_root),
-        *check_docker_args(repo_root, fetch_json=fetch_json),
+        *check_docker_args(repo_root, list_remote_tags=cached_tags),
         *check_git_commit_pins(repo_root),
         *check_apt_packages(),
         *check_submodules(repo_root),
@@ -1288,7 +1327,7 @@ def check_dependency_updates(
         *check_python_versions(repo_root, list_remote_tags=cached_tags),
         *check_github_actions(repo_root, list_remote_tag_commits=list_remote_tag_commits),
         *check_git_clones(repo_root, list_remote_tags=cached_tags),
-        *check_workflow_downloads(repo_root, fetch_json=fetch_json),
+        *check_workflow_downloads(repo_root, fetch_json=fetch_json, list_remote_tags=cached_tags),
         *check_sdk_build_layout(repo_root, fetch=fetch),
         *check_docker_base(repo_root, fetch_json=fetch_json),
         *check_sdk_lock_resolution(repo_root, fetch=fetch),

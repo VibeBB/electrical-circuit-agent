@@ -23,9 +23,9 @@ legal advice.
 - License: GPL-3.0-or-later
 - Source: <https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/>
 - Package: `kicad-nightly`
-- Version: `202612051136+27bc615206~190~ubuntu26.04.1`
-- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612051136+27bc615206~190~ubuntu26.04.1_amd64.deb)
-- Package SHA-256: `5eceb539edbf1a715ae8c51208589fd1524576e714231bbafa6140023a319ad5`
+- Version: `202612170639+57cae348e7~192~ubuntu26.04.1`
+- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612170639+57cae348e7~192~ubuntu26.04.1_amd64.deb)
+- Package SHA-256: `456415804b36ef900814af40f94d8fc68295e3335b403113b09721aaefdc44e3`
 - Executable: `/usr/lib/kicad-nightly/bin/kicad-cli`
 
 ## KiCad official symbol / footprint libraries
@@ -37,7 +37,7 @@ legal advice.
   waives Section 3 of CC-BY-SA.
 - Packages: `kicad-nightly-symbols`, `kicad-nightly-footprints`
 - Versions:
-  - symbols `202612060337+e4491249c~12~ubuntu26.04.1`
+  - symbols `202612070328+63659d974~12~ubuntu26.04.1`
   - footprints `202612031745+eccfd9e53~14~ubuntu26.04.1`
 
 ## KiCad Library Convention checker
@@ -88,10 +88,10 @@ legal advice.
 
 - License: EPL-2.0 / Apache-2.0 / GPL-2.0-with-classpath-exception
   (per-module licenses ship inside the tarball at `/opt/jre/legal/`)
-- Version: 27.0.1.0 (OpenJ9 0.63.0)
-- Asset: `ibm-semeru-open-jre_x64_linux_27.0.1.0.tar.gz`
+- Version: 27.0.1.10 (OpenJ9 0.63.0)
+- Asset: `ibm-semeru-open-jre_x64_linux_27.0.1.10.tar.gz`
 - SHA-256: `484ca80a21a1e967889c39d66c1b8dac518ca08070d6e1a2829e3411df4c36f1`
-- Source: <https://github.com/ibmruntimes/semeru27-binaries/releases/tag/jdk-27.0.1.0>
+- Source: <https://github.com/ibmruntimes/semeru27-binaries/releases/tag/jdk-27.0.1.10>
 - Redistribution: the release tarball is extracted unmodified to `/opt/jre`
   and resolved as the FreeRouting execution JRE via `JAVA_HOME`/`PATH`.
 - In-image provenance: `/usr/share/doc/semeru-jre/SOURCE`
@@ -105,8 +105,8 @@ legal advice.
 ## OpenHands Software Agent SDK
 
 - License: MIT
-- Packages: `openhands-sdk==1.65.0`, `openhands-tools==1.65.0`
-- Source: <https://pypi.org/project/openhands-sdk/1.65.0/>
+- Packages: `openhands-sdk==1.73.1`, `openhands-tools==1.73.1`
+- Source: <https://pypi.org/project/openhands-sdk/1.73.1/>
 - The project uses the SDK as a dependency and does not vendor SDK code.
 
 ## Python runtime dependencies
@@ -125,8 +125,8 @@ direct dependencies are:
   and <https://github.com/Open-Cascade-SAS/OCCT/blob/master/OCCT_LGPL_EXCEPTION.txt>.
 - `mcp>=1.29,<2`: MIT — <https://pypi.org/project/mcp/>
 - `pydantic>=2`: MIT — <https://pypi.org/project/pydantic/>
-- `openhands-sdk==1.65.0`: MIT — <https://pypi.org/project/openhands-sdk/1.65.0/>
-- `openhands-tools==1.65.0`: MIT — <https://pypi.org/project/openhands-tools/1.65.0/>
+- `openhands-sdk==1.73.1`: MIT — <https://pypi.org/project/openhands-sdk/1.73.1/>
+- `openhands-tools==1.73.1`: MIT — <https://pypi.org/project/openhands-tools/1.73.1/>
 
 Transitive dependencies (anyio, httpx, starlette, etc.) follow the pins in
 `uv.lock` and each PyPI distribution's own metadata. This file is not legal

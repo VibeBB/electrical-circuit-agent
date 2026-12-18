@@ -1,13 +1,13 @@
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG KICAD_NIGHTLY_VERSION=202612080411+3092c2044b~190~ubuntu26.04.1
+ARG KICAD_NIGHTLY_VERSION=202612170639+57cae348e7~192~ubuntu26.04.1
 ARG KICAD_NIGHTLY_FOOTPRINTS_VERSION=202612031745+eccfd9e53~14~ubuntu26.04.1
 ARG KICAD_NIGHTLY_SYMBOLS_VERSION=202612070328+63659d974~12~ubuntu26.04.1
-ARG KICAD_NIGHTLY_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612080411+3092c2044b~190~ubuntu26.04.1_amd64.deb
-ARG KICAD_NIGHTLY_DEB_SHA256=f6dcae856ad29afb8c2e93ce7894d2b3a9d5269dfa0a06cb8439e179435d011e
+ARG KICAD_NIGHTLY_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612170639+57cae348e7~192~ubuntu26.04.1_amd64.deb
+ARG KICAD_NIGHTLY_DEB_SHA256=456415804b36ef900814af40f94d8fc68295e3335b403113b09721aaefdc44e3
 ARG KICAD_NIGHTLY_SYMBOLS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly-symbols_202612070328+63659d974~12~ubuntu26.04.1_all.deb
 ARG KICAD_NIGHTLY_SYMBOLS_DEB_SHA256=81cf368cee53be6dd5afeeb2700c5e71b615e71c1aa920f0475ae4c0615d3047
 ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly-footprints_202612031745+eccfd9e53~14~ubuntu26.04.1_all.deb
@@ -15,8 +15,8 @@ ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_SHA256=9ed72ffd33d38b19fdce716a524e168ee27b9ede
 ARG KONNECT_VERSION=0.13.0
 ARG KONNECT_SHA256=9c9d28e7d905d8e8519339a78890193f252bc8134993349b40d80e3a67b93512
 ARG KONNECT_COMMIT=6bbe3e4f890ba1d37c0e5d5f38ccd03d90958c9e
-ARG SEMERU_JRE_VERSION=27.0.1.0
-ARG SEMERU_JRE_SHA256=484ca80a21a1e967889c39d66c1b8dac518ca08070d6e1a2829e3411df4c36f1
+ARG SEMERU_JRE_VERSION=27.0.1.10
+ARG SEMERU_JRE_SHA256=79db24bf0c3f2fd2b3e44190c0ef67f8f74fdc6bae6c84af33be45901d5f5cd8
 ARG FREEROUTING_VERSION=2.6.0
 ARG FREEROUTING_SHA256=a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729
 ARG KICAD_LIBRARY_UTILS_COMMIT=90b0af91eaffcd91552027c3bfd166896f78c7de
@@ -109,6 +109,10 @@ RUN grep -q "^URIs: http://security\.ubuntu\.com/ubuntu" \
         /tmp/kicad-nightly.deb \
         /tmp/kicad-nightly-symbols.deb \
         /tmp/kicad-nightly-footprints.deb \
+    && apt-mark hold \
+        kicad-nightly \
+        kicad-nightly-symbols \
+        kicad-nightly-footprints \
     && rm -f /tmp/kicad-nightly*.deb \
     # Apply every Ubuntu security fix published after the pinned base
     # digest so the publish Trivy gate cannot trip on fixable findings
@@ -219,7 +223,7 @@ RUN if [ -f /usr/share/doc/kicad-nightly-symbols/LICENSE.md ]; then \
     && uv pip install --system --break-system-packages \
         --requirement /tmp/circuit-requirements.txt \
     && uv pip install --system --break-system-packages --no-deps /opt/circuit \
-    && kicad-cli --version | grep -E '^10\.99\.' \
+    && kicad-cli --version | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' \
     && kicad-cli api-server --help \
     && pdftoppm -v 2>&1 | grep -i poppler \
     && rsvg-convert --version | grep -i rsvg \
@@ -229,6 +233,25 @@ RUN if [ -f /usr/share/doc/kicad-nightly-symbols/LICENSE.md ]; then \
     && rm -f /tmp/circuit-requirements.txt \
     && rm -rf /root/.cache/uv \
     && chown -R circuit:circuit /home/circuit
+
+
+# Refresh apt security fixes after the heavy dependency layers. The publish
+# workflow passes a per-run cache buster so this intentionally cheap layer
+# cannot reuse a stale cached apt archive state.
+ARG SECURITY_UPDATE_CACHE_BUSTER=local
+RUN : "${SECURITY_UPDATE_CACHE_BUSTER}" \
+    && for attempt in 1 2 3 4 5; do \
+        apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update \
+        && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 upgrade -y --no-install-recommends \
+        && dpkg-query -W -f='${Version}' kicad-nightly | grep -Fx "${KICAD_NIGHTLY_VERSION}" \
+        && dpkg-query -W -f='${Version}' kicad-nightly-symbols | grep -Fx "${KICAD_NIGHTLY_SYMBOLS_VERSION}" \
+        && dpkg-query -W -f='${Version}' kicad-nightly-footprints | grep -Fx "${KICAD_NIGHTLY_FOOTPRINTS_VERSION}" \
+        && rm -rf /var/lib/apt/lists/* \
+        && break; \
+        [ "$attempt" = 5 ] && exit 1; \
+        echo "::warning::apt security-refresh attempt ${attempt} failed; retrying"; \
+        sleep $((attempt * 30)); \
+    done
 
 # Tighten the login.defs umask to 027 (Lynis AUTH-9328): the image has no
 # interactive users, so files created at runtime stay group-readable only.

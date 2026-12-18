@@ -19,7 +19,7 @@ upstream Specctra export limitation).
 | KiCad footprints | `202612031745+eccfd9e53~14~ubuntu26.04.1` |
 | KiCad symbols | `202612070328+63659d974~12~ubuntu26.04.1` |
 | Konnect | `v0.13.0`, release commit and SHA-256 in the Dockerfile |
-| IBM Semeru Open JRE | `27.0.1.0`, release tarball SHA-256 in the Dockerfile |
+| IBM Semeru Open JRE | `27.0.1.10`, release tarball SHA-256 in the Dockerfile |
 | FreeRouting | `v2.6.0`, release JAR SHA-256 in the Dockerfile |
 | CERN libraries | submodule commit of `libraries/cern-kicad-libs` (also recorded in `cern-kicad-libs.commit` inside the image and the OCI label `circuit.cern.commit`) |
 
@@ -34,7 +34,7 @@ docker run --rm \
   python3 /opt/circuit/bin/smoke_kicad11_konnect.py
 ```
 
-The tools image's default user is root for SDK v1.67.0 server image build
+The tools image's default user is root for SDK v1.73.1 server image build
 compatibility. For standalone runs specify `--user circuit`; in the server
 image use the `openhands` user created by the SDK.
 

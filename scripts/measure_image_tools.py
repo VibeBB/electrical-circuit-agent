@@ -50,7 +50,7 @@ def measure(image_ref: str) -> dict[str, str]:
     values: dict[str, str] = {}
     for line in result.stdout.splitlines():
         line = line.strip()
-        if line.startswith("10.99."):
+        if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", line):
             values["kicad-cli"] = line
         elif line.startswith("konnect "):
             values["konnect"] = line.removeprefix("konnect ")

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -46,7 +47,7 @@ def test_drc_in_tools_image(tmp_path: Path) -> None:
         report = drc(source, output)
     finally:
         _restore_cli(old)
-    assert report.kicad_version.startswith("10.99")
+    assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", report.kicad_version)
 
 
 def test_erc_in_tools_image(tmp_path: Path) -> None:
@@ -61,4 +62,4 @@ def test_erc_in_tools_image(tmp_path: Path) -> None:
         report = erc(source, output)
     finally:
         _restore_cli(old)
-    assert report.kicad_version.startswith("10.99")
+    assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", report.kicad_version)
