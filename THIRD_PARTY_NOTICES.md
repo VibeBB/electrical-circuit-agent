@@ -88,10 +88,10 @@ legal advice.
 
 - License: EPL-2.0 / Apache-2.0 / GPL-2.0-with-classpath-exception
   (per-module licenses ship inside the tarball at `/opt/jre/legal/`)
-- Version: 27.0.1.0 (OpenJ9 0.63.0)
-- Asset: `ibm-semeru-open-jre_x64_linux_27.0.1.0.tar.gz`
+- Version: 27.0.1.10 (OpenJ9 0.63.0)
+- Asset: `ibm-semeru-open-jre_x64_linux_27.0.1.10.tar.gz`
 - SHA-256: `484ca80a21a1e967889c39d66c1b8dac518ca08070d6e1a2829e3411df4c36f1`
-- Source: <https://github.com/ibmruntimes/semeru27-binaries/releases/tag/jdk-27.0.1.0>
+- Source: <https://github.com/ibmruntimes/semeru27-binaries/releases/tag/jdk-27.0.1.10>
 - Redistribution: the release tarball is extracted unmodified to `/opt/jre`
   and resolved as the FreeRouting execution JRE via `JAVA_HOME`/`PATH`.
 - In-image provenance: `/usr/share/doc/semeru-jre/SOURCE`
@@ -105,8 +105,8 @@ legal advice.
 ## OpenHands Software Agent SDK
 
 - License: MIT
-- Packages: `openhands-sdk==1.65.0`, `openhands-tools==1.65.0`
-- Source: <https://pypi.org/project/openhands-sdk/1.65.0/>
+- Packages: `openhands-sdk==1.73.1`, `openhands-tools==1.73.1`
+- Source: <https://pypi.org/project/openhands-sdk/1.73.1/>
 - The project uses the SDK as a dependency and does not vendor SDK code.
 
 ## Python runtime dependencies
@@ -125,8 +125,8 @@ direct dependencies are:
   and <https://github.com/Open-Cascade-SAS/OCCT/blob/master/OCCT_LGPL_EXCEPTION.txt>.
 - `mcp>=1.29,<2`: MIT — <https://pypi.org/project/mcp/>
 - `pydantic>=2`: MIT — <https://pypi.org/project/pydantic/>
-- `openhands-sdk==1.65.0`: MIT — <https://pypi.org/project/openhands-sdk/1.65.0/>
-- `openhands-tools==1.65.0`: MIT — <https://pypi.org/project/openhands-tools/1.65.0/>
+- `openhands-sdk==1.73.1`: MIT — <https://pypi.org/project/openhands-sdk/1.73.1/>
+- `openhands-tools==1.73.1`: MIT — <https://pypi.org/project/openhands-tools/1.73.1/>
 
 Transitive dependencies (anyio, httpx, starlette, etc.) follow the pins in
 `uv.lock` and each PyPI distribution's own metadata. This file is not legal

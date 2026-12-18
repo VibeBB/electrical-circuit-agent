@@ -187,6 +187,36 @@ def test_dependency_checker_uses_latest_version_within_specifier() -> None:
     assert status.note == "上限外: 2.2.0"
 
 
+def test_project_pins_include_dependency_groups(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["mcp>=2"]\n'
+        '[dependency-groups]\ndev = ["pytest-xdist>=3", "ruff>=0.16"]\n',
+        encoding="utf-8",
+    )
+
+    pins = dependency_updates_module.project_pins(tmp_path)
+
+    assert pins["mcp"].specifier == ">=2"
+    assert pins["pytest-xdist"].specifier == ">=3"
+    assert pins["ruff"].specifier == ">=0.16"
+
+
+def test_exact_pypi_pin_compares_against_external_latest() -> None:
+    status = pypi_status(
+        "openhands-sdk",
+        ProjectDependency("==1.67.0", "1.67.0"),
+        "1.67.0",
+        {
+            "info": {"version": "1.73.1"},
+            "releases": {"1.67.0": [], "1.73.1": []},
+        },
+        [],
+    )
+
+    assert status.latest == "1.73.1"
+    assert status.outdated
+
+
 def test_dependency_checker_deferral_suppresses_until_expiry(tmp_path: Path) -> None:
     scripts = tmp_path / "scripts"
     scripts.mkdir()
@@ -277,11 +307,11 @@ def test_check_docker_args_reads_release_tags(tmp_path: Path) -> None:
         "ibmruntimes/semeru27-binaries": "jdk-27.0.1.0",
     }
 
-    def fetch_json(url: str) -> Any:
-        repo = url.removeprefix("https://api.github.com/repos/").removesuffix("/releases/latest")
-        return {"tag_name": tags[repo]}
+    def list_remote_tags(url: str) -> list[str]:
+        repo = url.removeprefix("https://github.com/")
+        return [tags[repo]]
 
-    statuses = check_docker_args(tmp_path, fetch_json=fetch_json)
+    statuses = check_docker_args(tmp_path, list_remote_tags=list_remote_tags)
     assert [status.name for status in statuses] == [
         "Konnect",
         "FreeRouting",
@@ -686,6 +716,27 @@ def test_check_github_actions_parses_subpath_actions(tmp_path: Path) -> None:
     assert status.outdated is False
 
 
+def test_check_github_actions_uses_newest_stable_tag(tmp_path: Path) -> None:
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "scan.yml").write_text(
+        "      - uses: github/codeql-action/init@" + "a" * 40 + " # v4.39.6\n",
+        encoding="utf-8",
+    )
+    commits = {
+        "https://github.com/github/codeql-action": {
+            "v4.39.6": "a" * 40,
+            "v4.39.7": "b" * 40,
+        }
+    }
+
+    statuses = check_github_actions(tmp_path, list_remote_tag_commits=lambda url: commits[url])
+
+    assert statuses[0].latest == "b" * 40
+    assert statuses[0].outdated is True
+    assert statuses[0].note == "latest tag v4.39.7"
+
+
 def test_check_workflow_downloads_parses_direct_pins(tmp_path: Path) -> None:
     workflows = tmp_path / ".github" / "workflows"
     workflows.mkdir(parents=True)
@@ -715,7 +766,11 @@ def test_check_workflow_downloads_parses_direct_pins(tmp_path: Path) -> None:
             },
         }[url]
 
-    statuses = check_workflow_downloads(tmp_path, fetch_json=fetch_json)
+    statuses = check_workflow_downloads(
+        tmp_path,
+        fetch_json=fetch_json,
+        list_remote_tags=lambda url: ["v1.7.12"] if "actionlint" in url else ["v0.75.0", "v0.76.0"],
+    )
     by_name = {status.name: status for status in statuses}
     assert by_name["Actionlint (workflow-lint.yml)"].latest == "1.7.12"
     assert by_name["Zizmor (workflow-lint.yml)"].latest == "1.30.1"
@@ -1062,3 +1117,16 @@ def test_e2e_authoring_prunes_empty_export_dirs(tmp_path: Path) -> None:
     assert [child.name for child in root.iterdir()] == ["kept"]
 
     _prune_empty_dirs(tmp_path / "missing")
+
+
+def test_default_run_uv_reads_update_lines_from_stderr(tmp_path: Path) -> None:
+    fake_uv = tmp_path / "fake-uv"
+    fake_uv.write_text(
+        "#!/bin/sh\necho 'Update transitive-dep v1.0.0 -> v1.1.0' >&2\n",
+        encoding="utf-8",
+    )
+    fake_uv.chmod(0o755)
+    output = dependency_updates_module._default_run_uv(  # pyright: ignore[reportPrivateUsage]
+        [str(fake_uv)], tmp_path
+    )
+    assert "Update transitive-dep v1.0.0 -> v1.1.0" in output

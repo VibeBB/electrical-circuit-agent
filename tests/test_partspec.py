@@ -296,7 +296,7 @@ def _fixture(
                 order_similarity=0.5,
             )
         ],
-        tools={"pdfplumber": "0.11.10", "pdftotext": "pdftotext test", "tesseract": "unavailable"},
+        tools={"pdfplumber": "0.11.11", "pdftotext": "pdftotext test", "tesseract": "unavailable"},
     )
     extraction_path = tmp_path / "extraction.json"
     extraction_path.write_text(extraction.model_dump_json(indent=2), encoding="utf-8")

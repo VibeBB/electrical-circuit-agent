@@ -30,7 +30,7 @@ Terminal commands keep their existing socket configuration.
 
 The exact audited IDs in the bundled Node block of `.trivyignore`
 expire **2026-12-20**. The affected packages are tar 7.5.16 and 7.5.22 and ws 8.21.0. code-server 4.149.0 carries cross-spawn 7.1.2, so the former cross-spawn deferral is retired.
-Source: OpenHands SDK 1.67.0 server image: tar in nodejs-wheel-binaries 24.19.0 and code-server 4.149.0; ws in code-server. SDK 1.67.0 also enforces replacement floors for the editor's Node (24.22.3) and undici (7.30.1).
+Source: OpenHands SDK 1.73.1 server image: tar in nodejs-wheel-binaries 24.19.0 and code-server 4.149.0; ws in code-server. SDK 1.73.1 also enforces replacement floors for the editor's Node (24.22.3) and undici (7.30.1).
 
 The tar fixes require 7.5.24, 8.0.0, or 8.0.2 depending on the ID.
 Forcing tar 8 into npm is incompatible. The ws fixed line is 8.23.0; code-server 4.149.0 still includes an affected ws copy in its VS Code payload.
@@ -55,7 +55,7 @@ the findings. This does not change npm internals or the remaining gate.
   engine fixes through the existing Konnect integration. Do not enable
   optional fanout or change the routing defaults or Konnect's CLI arguments.
 
-- Server-image publish remains blocked upstream. SDK 1.67.0 locks nodejs-wheel-binaries 24.19.0 (tar 7.5.16) and
+- Server-image publish remains blocked upstream. SDK 1.73.1 locks nodejs-wheel-binaries 24.19.0 (tar 7.5.16) and
   advances code-server to 4.149.0. The verified Linux x64 archive fixes
   cross-spawn (7.1.2), but its VS Code payload still contains tar 7.5.22
   and ws 8.21.0. The
@@ -2009,3 +2009,39 @@ When sweeping dependencies to latest releases:
   broad transitive upgrade. Repo-specific updates: KiCad nightly 202612051136+27bc615206 -> 202612080411+3092c2044b; symbols 202612060337+e4491249c -> 202612070328+63659d974; CERN libraries b216eac5 -> f228c7d4; Ubuntu 27.04 deferred; the fixed cross-spawn Trivy deferral was retired.
   Full changelog review:
   [SDK v1.67.0 feature evaluation](research/sdk-v1.67.0-feature-evaluation.md).
+
+- 2026-12-18: Dependency sweep. sdk/tools `==1.67.0` -> `==1.73.1`,
+  uv `==0.13.13` -> `==0.14.0`, pytest-xdist `3.8.0` -> `3.9.0`,
+  ruff `0.17.6` -> `0.17.8`, and codeql-action v4.39.6 -> v4.39.7.
+  Python lockfiles were regenerated with uv 0.14.0, including checker-visible
+  transitive maintenance updates; cadquery-ocp-proxy follows cadquery-ocp-novtk
+  as a version-tracking shim with no independent API.
+  The dependency checker now parses uv dry-run update lines from stderr as well
+  as stdout because uv 0.14.0 emits those lines on stderr; this keeps the
+  transitive-drift surface exhaustive.
+  GitHub release lookups for Docker ARG and workflow-download pins now enumerate
+  stable git tags instead of calling the rate-limited release API.
+  Full shared changelog review:
+  [SDK v1.73.1 feature evaluation](research/sdk-v1.73.1-feature-evaluation.md).
+  Repo-specific updates: KiCad nightly `202612080411+3092c2044b` ->
+  `202612170639+57cae348e7`, Semeru JRE `27.0.1.0` -> `27.0.1.10`, CERN
+  libraries `f228c7d4` -> `784193a8`, pdfplumber `0.11.10` -> `0.11.11`, and
+  cadquery-ocp-novtk `8.0.1.0.0` -> `8.0.1.1.0` (with cadquery-ocp-proxy
+  tracking the same version). Datasheet extraction provenance coverage now
+  reads the installed pdfplumber version instead of repeating a literal pin. The KiCad GitLab compare
+  (466 commits, 821 files) was reviewed; relevant changes include creepage
+  correctness/performance, zone ordering/fill fixes, faster XML netlist
+  export, BOM whitespace normalization, importer/exporter fixes, schematic
+  stability fixes, and editor/API maintenance. No `kicad-cli` JSON verdict
+  contract change is adopted; ERC/DRC remain based solely on `kicad-cli`
+  JSON. The new platform-specific KiCad action entrypoints are editor plugin
+  metadata and are not used. CERN library review covered nine update commits
+  and 63 changed files: added fuse/fastener/QFN/Samtec footprints, fuse and
+  logic symbols, corrections to existing footprints/symbols, and regenerated
+  conversion logs; provenance and licensing are unchanged. pdfplumber 0.11.11
+  improves AcroForm rendering through PDFium and wrapped exception messages
+  and raises Pillow/pypdfium2 floors; the visual-debugging word extractor
+  arguments are not needed. cadquery-ocp-novtk 8.0.1.1.0 is the newest
+  published wheel and fixes the OCP 7.9.3 regression; upstream OCP 8.0.1.2
+  has no corresponding `cadquery-ocp-novtk` wheel, so it is not adoptable yet.
+  Semeru remains a runtime-only hash-pinned update with no flag changes.
