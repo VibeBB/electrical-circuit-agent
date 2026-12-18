@@ -219,7 +219,7 @@ RUN if [ -f /usr/share/doc/kicad-nightly-symbols/LICENSE.md ]; then \
     && uv pip install --system --break-system-packages \
         --requirement /tmp/circuit-requirements.txt \
     && uv pip install --system --break-system-packages --no-deps /opt/circuit \
-    && kicad-cli --version | grep -E '^10\.99\.' \
+    && kicad-cli --version | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' \
     && kicad-cli api-server --help \
     && pdftoppm -v 2>&1 | grep -i poppler \
     && rsvg-convert --version | grep -i rsvg \

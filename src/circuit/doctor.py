@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -14,6 +15,7 @@ from .kicad_cli import version
 from .paths import API_SOCKET_PATH
 
 _PROBE_TIMEOUT_S = 30.0
+_KICAD_CLI_VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+")
 
 
 def _check(name: str, ok: bool, detail: str) -> dict[str, object]:
@@ -27,7 +29,14 @@ def checks() -> list[dict[str, object]]:
     if cli is not None:
         try:
             cli_version = version()
-            result.append(_check("kicad-version", cli_version.startswith("10.99"), cli_version))
+            result.append(
+                _check(
+                    "kicad-version",
+                    _KICAD_CLI_VERSION.fullmatch(cli_version.splitlines()[0] if cli_version else "")
+                    is not None,
+                    cli_version,
+                )
+            )
         except Exception as exc:
             result.append(_check("kicad-version", False, str(exc)))
         try:

@@ -2028,7 +2028,10 @@ When sweeping dependencies to latest releases:
   libraries `f228c7d4` -> `784193a8`, pdfplumber `0.11.10` -> `0.11.11`, and
   cadquery-ocp-novtk `8.0.1.0.0` -> `8.0.1.1.0` (with cadquery-ocp-proxy
   tracking the same version). Datasheet extraction provenance coverage now
-  reads the installed pdfplumber version instead of repeating a literal pin. The KiCad GitLab compare
+  reads the installed pdfplumber version instead of repeating a literal pin.
+  The new nightly reports `kicad-cli` `11.0.0`; build, doctor, metadata, and
+  image integration probes now validate the semantic version shape rather than
+  repeating a second hard-coded major/minor expectation. The KiCad GitLab compare
   (466 commits, 821 files) was reviewed; relevant changes include creepage
   correctness/performance, zone ordering/fill fixes, faster XML netlist
   export, BOM whitespace normalization, importer/exporter fixes, schematic

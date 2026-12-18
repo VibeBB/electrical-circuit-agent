@@ -23,9 +23,9 @@ legal advice.
 - License: GPL-3.0-or-later
 - Source: <https://ppa.launchpadcontent.net/kicad/kicad-dev-nightly/>
 - Package: `kicad-nightly`
-- Version: `202612051136+27bc615206~190~ubuntu26.04.1`
-- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612051136+27bc615206~190~ubuntu26.04.1_amd64.deb)
-- Package SHA-256: `5eceb539edbf1a715ae8c51208589fd1524576e714231bbafa6140023a319ad5`
+- Version: `202612170639+57cae348e7~192~ubuntu26.04.1`
+- Package source: [Launchpad librarian package](https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612170639+57cae348e7~192~ubuntu26.04.1_amd64.deb)
+- Package SHA-256: `456415804b36ef900814af40f94d8fc68295e3335b403113b09721aaefdc44e3`
 - Executable: `/usr/lib/kicad-nightly/bin/kicad-cli`
 
 ## KiCad official symbol / footprint libraries
@@ -37,7 +37,7 @@ legal advice.
   waives Section 3 of CC-BY-SA.
 - Packages: `kicad-nightly-symbols`, `kicad-nightly-footprints`
 - Versions:
-  - symbols `202612060337+e4491249c~12~ubuntu26.04.1`
+  - symbols `202612070328+63659d974~12~ubuntu26.04.1`
   - footprints `202612031745+eccfd9e53~14~ubuntu26.04.1`
 
 ## KiCad Library Convention checker
