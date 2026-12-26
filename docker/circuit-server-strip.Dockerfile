@@ -33,12 +33,15 @@ RUN curl --fail --location --silent --show-error \
     && echo "${TAR_SHA256}  /tmp/node-tar.tgz" | sha256sum --check \
     && find /agent-server/.venv/lib /acp-node/lib -type d -path '*/npm/node_modules/tar' > /tmp/node-tar.list \
     && test -s /tmp/node-tar.list \
+    && failed=0 \
     && while IFS= read -r target; do \
         rm -rf "${target}" \
         && mkdir -p "${target}" \
         && tar -xzf /tmp/node-tar.tgz -C "${target}" --strip-components=1 \
-        && grep -F "\"version\": \"${TAR_VERSION}\"" "${target}/package.json"; \
+        && grep -F "\"version\": \"${TAR_VERSION}\"" "${target}/package.json" \
+        || failed=1; \
     done < /tmp/node-tar.list \
+    && test "${failed}" -eq 0 \
     && rm -f /tmp/node-tar.tgz /tmp/node-tar.list \
     && curl --fail --location --silent --show-error \
         --retry 8 --retry-delay 20 --retry-max-time 600 --retry-all-errors \
@@ -46,11 +49,14 @@ RUN curl --fail --location --silent --show-error \
     && echo "${HTTP_CACHE_SEMANTICS_SHA256}  /tmp/http-cache-semantics.tgz" | sha256sum --check \
     && find /agent-server/.venv/lib /acp-node/lib -type d -path '*/npm/node_modules/http-cache-semantics' > /tmp/http-cache-semantics.list \
     && test -s /tmp/http-cache-semantics.list \
+    && failed=0 \
     && while IFS= read -r target; do \
         rm -rf "${target}" \
         && mkdir -p "${target}" \
         && tar -xzf /tmp/http-cache-semantics.tgz -C "${target}" --strip-components=1 \
-        && grep -F "\"version\": \"${HTTP_CACHE_SEMANTICS_VERSION}\"" "${target}/package.json"; \
+        && grep -F "\"version\": \"${HTTP_CACHE_SEMANTICS_VERSION}\"" "${target}/package.json" \
+        || failed=1; \
     done < /tmp/http-cache-semantics.list \
+    && test "${failed}" -eq 0 \
     && rm -f /tmp/http-cache-semantics.tgz /tmp/http-cache-semantics.list
 USER openhands
