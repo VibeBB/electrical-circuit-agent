@@ -26,18 +26,32 @@ start KiCad; it retains ownership until stop or disconnect. Other sessions
 can use Konnect, but cannot replace or stop the owner's server.
 Terminal commands keep their existing socket configuration.
 
-## 2026-12-06 bundled Node dependency deferrals
+## 2026-12-26 bundled Node dependency re-evaluation
 
-The exact audited IDs in the bundled Node block of `.trivyignore`
-expire **2026-12-20**. The affected packages are tar 7.5.16 and 7.5.22 and ws 8.21.0. code-server 4.149.0 carries cross-spawn 7.1.2, so the former cross-spawn deferral is retired.
-Source: OpenHands SDK 1.73.1 server image: tar in nodejs-wheel-binaries 24.19.0 and code-server 4.149.0; ws in code-server. SDK 1.73.1 also enforces replacement floors for the editor's Node (24.22.3) and undici (7.30.1).
+The server build now replaces the SDK's default code-server 4.149.0 pin with
+code-server 4.151.0 and sha256-verified Linux archives. The verified 4.151.0
+payload carries ws 8.23.1/8.23.0, tar 7.5.24, undici 7.30.5, and Node 24.22.3,
+clearing the former ws deferral and the tar advisory fixed in the 7.x line.
+The server repackage layer also patches every npm-vendored tar copy to 7.5.24
+and http-cache-semantics to 4.3.0 from sha256-verified registry tarballs.
 
-The tar fixes require 7.5.24, 8.0.0, or 8.0.2 depending on the ID.
-Forcing tar 8 into npm is incompatible. The ws fixed line is 8.23.0; code-server 4.149.0 still includes an affected ws copy in its VS Code payload.
-Track https://github.com/OpenHands/software-agent-sdk/releases and https://github.com/coder/code-server/releases.
-Re-scan on an upstream release or by the expiration date, whichever
-comes first, and remove these entries once a compatible bundle clears
-the findings. This does not change npm internals or the remaining gate.
+tar 7.5.24 is the latest compatible 7.x release. tar 8 is not an in-place
+replacement for npm because it removes the callback and Node-stream APIs that
+npm and pacote still use. The remaining v8-only tar advisories therefore stay
+waived until **2027-01-23** and require an upstream npm/nodejs-wheel migration.
+The SDK lock re-resolution now includes docutils; the cloned lock reaches
+docutils 0.23.x before the server image build.
+
+code-server 4.150.0 was only the Code 1.150.0 runtime refresh. code-server
+4.151.0 additionally treats malformed session cookies as invalid, rejects
+argon2 parameter mismatches for plain-text password login, and derives the
+cookie `Secure` flag from forwarding headers. Those behavior changes are
+adopted automatically; this publish path does not operate a reverse-proxy
+login configuration that needs a repo-local migration.
+
+Re-scan on an SDK/code-server/npm/nodejs-wheel release or by the expiration
+date, whichever comes first, and remove the remaining entries once a
+compatible bundle clears the findings.
 
 ## 2026-12-06 tooling update
 
@@ -54,15 +68,6 @@ the findings. This does not change npm internals or the remaining gate.
   adopt DSN/SES round-trip, clearance, copper plane, net-tie and headless
   engine fixes through the existing Konnect integration. Do not enable
   optional fanout or change the routing defaults or Konnect's CLI arguments.
-
-- Server-image publish remains blocked upstream. SDK 1.73.1 locks nodejs-wheel-binaries 24.19.0 (tar 7.5.16) and
-  advances code-server to 4.149.0. The verified Linux x64 archive fixes
-  cross-spawn (7.1.2), but its VS Code payload still contains tar 7.5.22
-  and ws 8.21.0. The
-  current scan reports fixes at tar 7.5.24 for some advisories and 8.0.2
-  for others, ws 8.23.0 on the 8.x line, and cross-spawn 7.1.1 on the 7.x
-  line. The editor update does not clear the findings. Keep scan policy
-  and npm internals unchanged; recheck the upstream bundles on release.
 
 - [Ubuntu 26.04](https://hub.docker.com/_/ubuntu): refresh the Resolute
   LTS image from the October 24 base to the November 23 base. Keep the

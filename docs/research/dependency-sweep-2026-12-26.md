@@ -101,3 +101,37 @@ update commits. The diff adds or corrects fuse, QFN, Siemens, Samtec,
 Phoenix, connector, DC/DC-converter and switch symbols/footprints and
 regenerates the SQLite index/conversion logs. Provenance, license, and the
 submodule boundary are unchanged; no local library file is copied or edited.
+
+
+## Follow-up server-image dependency evaluation: code-server, npm bundles, and docutils
+
+The expired bundled-Node waivers were re-evaluated against the complete
+code-server 4.150.0 and 4.151.0 release notes and the actual Linux archives.
+code-server 4.150.0 is only the Code 1.150.0 refresh. code-server 4.151.0
+updates to Code 1.151.0, treats malformed session cookies as invalid instead
+of failing requests, rejects argon2 parameter mismatches for plain-text
+password login, and derives the cookie `Secure` attribute from forwarding
+headers. These behavior changes are adopted automatically; the publish path
+does not operate a reverse-proxy login configuration requiring a repo-local
+migration.
+
+The sha256-verified code-server 4.151.0 archive carries ws 8.23.1 in the VS
+Code payload and 8.23.0 in the outer payload, tar 7.5.24, undici 7.30.5, and
+Node 24.22.3. That clears the former ws 8.21.0 deferral and the tar advisory
+fixed in the 7.x line. The workflow replaces SDK v1.73.1's default
+code-server 4.149.0 pin with 4.151.0 and verifies both Linux archive hashes.
+
+The nodejs-wheel npm copy still vendors tar 7.5.16 and
+http-cache-semantics 4.2.0. tar 8 was evaluated and rejected as an in-place
+replacement because it removes the callback and Node-stream APIs used by npm
+and pacote. The repackage layer therefore adopts tar 7.5.24, the latest
+compatible 7.x release, and http-cache-semantics 4.3.0 from sha256-verified
+npm registry tarballs. Only the v8-only tar residue remains waived through
+2027-01-23.
+
+The SDK lock re-resolution was tested against a clean v1.73.1 clone. Adding
+docutils resolves docutils 0.22.2 to 0.23.2 while also resolving fsspec
+2026.9.0, pypdf 7.4.1, aiohttp 3.14.5, oauthlib 4.0.1, and dnspython 2.9.2
+without changing the repository's own runtime lock. The dependency checker
+now tracks the npm repatch pins, the workflow code-server replacement pin,
+and the docutils floor.

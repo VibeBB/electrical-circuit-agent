@@ -115,6 +115,13 @@ _ACTION = re.compile(
 )
 _ACTIONLINT_TARBALL = re.compile(r"actionlint_(\d+\.\d+\.\d+)_linux_amd64\.tar\.gz")
 _ZIZMOR_WHEEL = re.compile(r"zizmor-(\d+\.\d+\.\d+)-py3-none")
+_TAR_ARG = re.compile(r"^\s*ARG\s+TAR_VERSION=(\d+\.\d+\.\d+)\s*$", re.MULTILINE)
+_HTTP_CACHE_SEMANTICS_ARG = re.compile(
+    r"^\s*ARG\s+HTTP_CACHE_SEMANTICS_VERSION=(\d+\.\d+\.\d+)\s*$", re.MULTILINE
+)
+_CODE_SERVER_REPLACEMENT = re.compile(
+    r"'ARG CODE_SERVER_VERSION=\"[0-9.]+\"':\s*'ARG CODE_SERVER_VERSION=\"([0-9.]+)\"'"
+)
 _TRIVY_USES = re.compile(r"uses:\s*aquasecurity/(?:trivy-action|setup-trivy)@")
 _TRIVY_VERSION = re.compile(r"version:\s*['\"]?(v\d+\.\d+\.\d+)")
 _STEP_BOUNDARY = re.compile(r"\n {0,8}- ")
@@ -1083,6 +1090,96 @@ def check_kicad_download_pins(repo_root: Path) -> list[Status]:
     return statuses
 
 
+def _latest_in_major(packument: dict[str, Any], major: str) -> str:
+    versions: list[str] = [
+        version
+        for version in packument.get("versions", {})
+        if isinstance(version, str)
+        and version.startswith(f"{major}.")
+        and all(part.isdigit() for part in version.split("."))
+    ]
+    versions.sort(key=lambda version: [int(part) for part in version.split(".")])
+    return versions[-1] if versions else ""
+
+
+def _check_bundled_npm_package(
+    repo_root: Path,
+    name: str,
+    version_pattern: re.Pattern[str],
+    *,
+    fetch_json: FetchJson,
+) -> list[Status]:
+    pin = ""
+    source = "docker/"
+    for dockerfile_name in _DOCKERFILES:
+        dockerfile = repo_root / "docker" / dockerfile_name
+        if not dockerfile.is_file():
+            continue
+        match = version_pattern.search(dockerfile.read_text(encoding="utf-8"))
+        if match is not None:
+            pin = match.group(1)
+            source = f"docker/{dockerfile_name}"
+            break
+    if not pin:
+        return []
+    latest = ""
+    try:
+        latest = _latest_in_major(
+            fetch_json(f"https://registry.npmjs.org/{name}"), pin.split(".")[0]
+        )
+    except (OSError, ValueError, AttributeError):
+        latest = ""
+    return [
+        Status(
+            f"npm-vendored {name}",
+            pin,
+            latest or "?",
+            source,
+            bool(latest) and version_tuple(latest) > version_tuple(pin),
+            "" if latest else "fetch failed",
+            fetch_failed=not latest,
+        )
+    ]
+
+
+def check_bundled_npm_packages(
+    repo_root: Path, *, fetch_json: FetchJson = _default_json
+) -> list[Status]:
+    return [
+        *_check_bundled_npm_package(repo_root, "tar", _TAR_ARG, fetch_json=fetch_json),
+        *_check_bundled_npm_package(
+            repo_root,
+            "http-cache-semantics",
+            _HTTP_CACHE_SEMANTICS_ARG,
+            fetch_json=fetch_json,
+        ),
+    ]
+
+
+def check_code_server_pin(
+    repo_root: Path, *, list_remote_tags: ListRemoteTags = _default_list_remote_tags
+) -> list[Status]:
+    workflow = repo_root / ".github" / "workflows" / "publish-circuit-images.yml"
+    if not workflow.is_file():
+        return []
+    match = _CODE_SERVER_REPLACEMENT.search(workflow.read_text(encoding="utf-8"))
+    if match is None:
+        return []
+    current = match.group(1)
+    latest = _github_latest_tag("coder/code-server", list_remote_tags).removeprefix("v")
+    return [
+        Status(
+            "code-server (server image)",
+            current,
+            latest or "?",
+            "publish-circuit-images.yml replacement",
+            bool(latest) and version_tuple(latest) > version_tuple(current),
+            "" if latest else "fetch failed",
+            fetch_failed=not latest,
+        )
+    ]
+
+
 def check_docker_args(
     repo_root: Path, *, list_remote_tags: ListRemoteTags = _default_list_remote_tags
 ) -> list[Status]:
@@ -1180,6 +1277,7 @@ _SDK_LOCK_FLOORS = {
     "dnspython": (2, 9, 0),
     "virtualenv": (21, 14, 9),
     "filelock": (4, 2, 1),
+    "docutils": (0, 23, 1),
 }
 _SDK_PIN = re.compile(r"openhands-sdk==([0-9]+\.[0-9]+\.[0-9]+)")
 
@@ -1328,6 +1426,8 @@ def check_dependency_updates(
         *check_github_actions(repo_root, list_remote_tag_commits=list_remote_tag_commits),
         *check_git_clones(repo_root, list_remote_tags=cached_tags),
         *check_workflow_downloads(repo_root, fetch_json=fetch_json, list_remote_tags=cached_tags),
+        *check_bundled_npm_packages(repo_root, fetch_json=fetch_json),
+        *check_code_server_pin(repo_root, list_remote_tags=cached_tags),
         *check_sdk_build_layout(repo_root, fetch=fetch),
         *check_docker_base(repo_root, fetch_json=fetch_json),
         *check_sdk_lock_resolution(repo_root, fetch=fetch),

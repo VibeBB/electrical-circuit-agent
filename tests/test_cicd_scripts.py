@@ -15,6 +15,8 @@ from scripts.check_dependency_updates import (
     Status,
     apply_deferrals,
     check_apt_packages,
+    check_bundled_npm_packages,
+    check_code_server_pin,
     check_docker_args,
     check_docker_base,
     check_git_clones,
@@ -319,6 +321,50 @@ def test_check_docker_args_reads_release_tags(tmp_path: Path) -> None:
     ]
     assert [status.latest for status in statuses] == ["0.13.0", "2.4.1", "27.0.1.0"]
     assert [status.outdated for status in statuses] == [True, False, True]
+
+
+def test_check_bundled_npm_packages_tracks_compatible_major(tmp_path: Path) -> None:
+    docker = tmp_path / "docker"
+    docker.mkdir()
+    (docker / "circuit-server-strip.Dockerfile").write_text(
+        "ARG TAR_VERSION=7.5.23\nARG HTTP_CACHE_SEMANTICS_VERSION=4.2.0\n",
+        encoding="utf-8",
+    )
+
+    def fetch_json(url: str) -> Any:
+        versions: dict[str, dict[str, dict[str, Any]]] = {
+            "tar": {"7.5.23": {}, "7.5.24": {}, "8.0.2": {}},
+            "http-cache-semantics": {"4.2.0": {}, "4.3.0": {}, "5.0.0": {}},
+        }
+        return {"versions": versions[url.rsplit("/", 1)[1]]}
+
+    statuses = check_bundled_npm_packages(tmp_path, fetch_json=fetch_json)
+    assert [
+        (status.name, status.current, status.latest, status.outdated) for status in statuses
+    ] == [
+        ("npm-vendored tar", "7.5.23", "7.5.24", True),
+        ("npm-vendored http-cache-semantics", "4.2.0", "4.3.0", True),
+    ]
+
+
+def test_check_code_server_pin_reads_workflow_replacement(tmp_path: Path) -> None:
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "publish-circuit-images.yml").write_text(
+        "          replacements = {\n"
+        "              'ARG CODE_SERVER_VERSION=\"4.149.0\"': "
+        "'ARG CODE_SERVER_VERSION=\"4.150.0\"',\n"
+        "          }\n",
+        encoding="utf-8",
+    )
+    statuses = check_code_server_pin(
+        tmp_path,
+        list_remote_tags=lambda url: ["v4.149.0", "v4.151.0"],
+    )
+    assert len(statuses) == 1
+    assert statuses[0].current == "4.150.0"
+    assert statuses[0].latest == "4.151.0"
+    assert statuses[0].outdated is True
 
 
 def test_check_git_commit_pins_tracks_klc_commit(

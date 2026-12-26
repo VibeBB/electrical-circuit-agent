@@ -230,6 +230,8 @@ def test_release_verifies_the_upload_zip_bundle_before_publishing() -> None:
 
 def test_server_strip_uses_only_the_explicit_build_base() -> None:
     dockerfile = Path("docker/circuit-server-strip.Dockerfile").read_text(encoding="utf-8")
-    assert "\nARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n" in dockerfile
+    assert "\nARG BASE_IMAGE\n" in dockerfile
+    assert "\nFROM ${BASE_IMAGE}\n" in dockerfile
+    assert dockerfile.index("\nARG BASE_IMAGE\n") < dockerfile.index("\nFROM ${BASE_IMAGE}\n")
     workflow = Path(candidate.PUBLISHER).read_text(encoding="utf-8")
     assert '--build-arg "BASE_IMAGE=$sdk_ref"' in workflow
