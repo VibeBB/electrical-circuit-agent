@@ -169,32 +169,33 @@ CVE-2026-126190 exp:2027-02-14
 CVE-2026-126191 exp:2027-02-14
 CVE-2026-78661 exp:2027-02-14
 
-# Bundled Node dependency deferrals (2026-12-06); see docs/operations.md.
-CVE-2026-140118 exp:2026-12-20
-CVE-2026-140119 exp:2026-12-20
-CVE-2026-137197 exp:2026-12-20
-CVE-2026-137198 exp:2026-12-20
-CVE-2026-140009 exp:2026-12-20
-CVE-2026-140229 exp:2026-12-20
-CVE-2026-140230 exp:2026-12-20
-CVE-2026-140231 exp:2026-12-20
-CVE-2026-140234 exp:2026-12-20
-CVE-2026-140235 exp:2026-12-20
-CVE-2026-140236 exp:2026-12-20
-CVE-2026-140238 exp:2026-12-20
-CVE-2026-140239 exp:2026-12-20
-CVE-2026-140240 exp:2026-12-20
-CVE-2026-140241 exp:2026-12-20
-CVE-2026-140242 exp:2026-12-20
-CVE-2026-140244 exp:2026-12-20
-CVE-2026-140245 exp:2026-12-20
-CVE-2026-140246 exp:2026-12-20
-CVE-2026-140247 exp:2026-12-20
-CVE-2026-140248 exp:2026-12-20
-CVE-2026-140249 exp:2026-12-20
-CVE-2026-140250 exp:2026-12-20
-CVE-2026-140251 exp:2026-12-20
-CVE-2026-140252 exp:2026-12-20
+# Bundled Node dependency deferrals (re-evaluated 2026-12-26); see docs/operations.md.
+# npm-vendored tar is patched to the latest compatible 7.x release (7.5.24) and
+# code-server is advanced to 4.151.0. tar 8 is not compatible with npm/pacote
+# because it removes the callback and Node-stream API, so the remaining v8-only
+# fixes require an upstream npm/nodejs-wheel migration.
+CVE-2026-140118 exp:2027-01-23
+CVE-2026-140119 exp:2027-01-23
+CVE-2026-140229 exp:2027-01-23
+CVE-2026-140230 exp:2027-01-23
+CVE-2026-140231 exp:2027-01-23
+CVE-2026-140234 exp:2027-01-23
+CVE-2026-140235 exp:2027-01-23
+CVE-2026-140236 exp:2027-01-23
+CVE-2026-140237 exp:2027-01-23
+CVE-2026-140238 exp:2027-01-23
+CVE-2026-140239 exp:2027-01-23
+CVE-2026-140240 exp:2027-01-23
+CVE-2026-140241 exp:2027-01-23
+CVE-2026-140244 exp:2027-01-23
+CVE-2026-140245 exp:2027-01-23
+CVE-2026-140246 exp:2027-01-23
+CVE-2026-140247 exp:2027-01-23
+CVE-2026-140248 exp:2027-01-23
+CVE-2026-140249 exp:2027-01-23
+CVE-2026-140250 exp:2027-01-23
+CVE-2026-140251 exp:2027-01-23
+CVE-2026-140252 exp:2027-01-23
 
 # 2026-12-18 publish-gate additions: the refreshed Trivy DB reports
 # a new Go stdlib advisory set in Ubuntu's pebble binary. The archive has

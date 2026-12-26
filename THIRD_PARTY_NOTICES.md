@@ -109,6 +109,22 @@ legal advice.
 - Source: <https://pypi.org/project/openhands-sdk/1.73.1/>
 - The project uses the SDK as a dependency and does not vendor SDK code.
 
+## Server-image dependency repatching
+
+The publish workflow builds the OpenHands agent-server from the pinned SDK
+and then applies a repo-owned repackage layer. Additional downloaded or
+version-selected components in that layer are:
+
+| Component | Pin / source | License |
+| --- | --- | --- |
+| code-server | 4.151.0 Linux amd64/arm64 release archives, sha256-verified by the workflow replacement (`CODE_SERVER_*` pins) | MIT |
+| tar | 7.5.24 npm tarball, sha256-verified and copied in place over npm-vendored copies (`TAR_VERSION`/`TAR_SHA256`) | BlueOak-1.0.0 |
+| http-cache-semantics | 4.3.0 npm tarball, sha256-verified and copied in place (`HTTP_CACHE_SEMANTICS_VERSION`/`HTTP_CACHE_SEMANTICS_SHA256`) | BSD-2-Clause |
+
+The OpenHands SDK, nodejs-wheel, npm, Node.js, VS Code, and their transitive
+payloads retain their upstream licenses inside the server image. The repatch
+does not copy upstream source into this repository.
+
 ## Python runtime dependencies
 
 The tools image installs the runtime dependencies from `uv.lock`. The main

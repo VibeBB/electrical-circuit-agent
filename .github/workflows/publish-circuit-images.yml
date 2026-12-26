@@ -401,6 +401,34 @@ jobs:
           if-no-files-found: error
       - name: Clone OpenHands SDK
         run: git clone --depth 1 --branch "v${SDK_VERSION}" https://github.com/OpenHands/software-agent-sdk "$RUNNER_TEMP/sdk"
+      - name: Update server code-server pin
+        # SDK v1.73.1 defaults to code-server 4.149.0, whose VS Code payload
+        # carries ws 8.21.0 and tar 7.5.22. code-server 4.151.0 is the first
+        # reviewed release carrying ws 8.23.1, tar 7.5.24, undici 7.30.5 and
+        # Node 24.22.3. Both Linux archives are sha256-verified here and the
+        # upstream Dockerfile verifies the selected archive again at build.
+        run: |
+          set -euo pipefail
+          export SDK_DOCKERFILE="$RUNNER_TEMP/sdk/openhands-agent-server/openhands/agent_server/docker/Dockerfile"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["SDK_DOCKERFILE"])
+          text = path.read_text(encoding="utf-8")
+          replacements = {
+              'ARG CODE_SERVER_VERSION="4.149.0"': 'ARG CODE_SERVER_VERSION="4.151.0"',
+              "ARG CODE_SERVER_AMD64_SHA256=2a6afc1696d11214b03ac6114e7a46e87d6454efb022f9d5bee4d1fd10e510c1": "ARG CODE_SERVER_AMD64_SHA256=91df6a8166151ff511b353a9e6b55eb07ac510c72f22d1ec2b6283e97a3bdd1a",
+              "ARG CODE_SERVER_ARM64_SHA256=f9b22c68c3a6a4ecacd06ff6ad800f2913af33c6c87dfa5715f0b54fedbc7067": "ARG CODE_SERVER_ARM64_SHA256=c63a93feaf4f902ca3af7a0ce784777d0a0abbcfcf29376a722406696b75b4ef",
+          }
+          for old, new in replacements.items():
+              if new in text:
+                  continue
+              if old not in text:
+                  raise SystemExit(f"expected code-server pin not found: {old}")
+              text = text.replace(old, new, 1)
+          path.write_text(text, encoding="utf-8")
+          PY
       - name: Re-resolve flagged SDK lock packages
         # SDK v${SDK_VERSION}'s root uv.lock pins versions the agent-server
         # build installs via `uv sync --frozen` and the Trivy gate flags as
@@ -408,7 +436,7 @@ jobs:
         # litellm 1.108.3 (keep >=1.100.4 for the CVE fix), pillow 12.3.0
         # (fixed in 13.0.0), pypdf 6.14.2, aiohttp 3.14.3, Authlib 1.6.12,
         # oauthlib 3.3.1, dnspython 2.8.0, virtualenv 20.36.1,
-        # filelock 3.20.3.
+        # filelock 3.20.3, docutils 0.22.2 (fixed in 0.23.1).
         # Re-resolve each in the cloned lockfile before the build.
         # litellm is pinned in the SDK root pyproject's constraint-
         # dependencies as ==1.108.3; relax it to >=1.104,<1.109 (upstream
@@ -441,8 +469,8 @@ jobs:
           uv lock --project "$RUNNER_TEMP/sdk" \
             --upgrade-package fsspec --upgrade-package pypdf \
             --upgrade-package aiohttp --upgrade-package oauthlib \
-            --upgrade-package dnspython
-          for want in fsspec:2026.6.0 litellm:1.100.4 pillow:13.0.0 pypdf:6.21.2 aiohttp:3.14.4 authlib:1.9.1 oauthlib:4.0.0 dnspython:2.9.0 virtualenv:21.14.9 filelock:4.2.1; do \
+            --upgrade-package dnspython --upgrade-package docutils
+          for want in fsspec:2026.6.0 litellm:1.100.4 pillow:13.0.0 pypdf:6.21.2 aiohttp:3.14.4 authlib:1.9.1 oauthlib:4.0.0 dnspython:2.9.0 virtualenv:21.14.9 filelock:4.2.1 docutils:0.23.1; do \
             pkg="${want%%:*}"; floor="${want##*:}"; \
             newver=$(grep -A2 "name = \"$pkg\"" "$RUNNER_TEMP/sdk/uv.lock" | grep 'version =' | head -1 | cut -d'"' -f2); \
             echo "$pkg in SDK lock: $newver (need >= $floor)"; \
