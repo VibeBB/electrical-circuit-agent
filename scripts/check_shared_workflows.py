@@ -7,22 +7,22 @@ from pathlib import Path
 
 EXPECTED: dict[str, str] = {
     ".github/workflows/pr-branch-cleanup.yml": (
-        "0194d6aa9670bdfacffc8dc2553bab3e38478df28f849ef81d31841b9f6c4aa0"
+        "c50389605e28453e3f895dc43e609f4f636828c8725b9cb5dc77b299345932fc"
     ),
     ".github/workflows/workflow-lint.yml": (
-        "13cd5592d64f174d2015079422e9fcbbd48cee825259330da705160712be86a3"
+        "e6d77815fb64970d20975231d5b61c256de6f9cb62bbb2339e43d567ac3d7cdc"
     ),
     ".github/workflows/main-ci-failure-issue.yml#jobs": (
-        "b441a2b128788ef909bd49b729e5aa417f1ed88b4d21b7f3fe39f9a4c9e3b1c9"
+        "b7bc2c93968428369e40417d71d07ba385d59862d73fa52bc3584e5f69c5388b"
     ),
     ".github/workflows/dependency-review.yml": (
-        "ce83bb2b99dfc4c5ec5e155486ae3e95c82080d7a8bf2d1e9da67a9de6e7f043"
+        "d998dc9f9aef4bbee8430102bb9bd1fe992627d78f1568e2f8c880871023699e"
     ),
     ".github/workflows/scorecard.yml": (
-        "5120c418256fd4076b1683301aa703f0913c4261c2797a1532f8559e511d37f4"
+        "389f5d404fda3608746a5cb67b767b979a47a0f065d5d133719c5bde1d2ae939"
     ),
     ".github/workflows/codeql.yml": (
-        "be0c69cebe4b912ec83cc7af6ee227a9cd41d92d2e77ee0d7d5f6cf9ad7cac91"
+        "726dcb6b0296ff713cdb725e7d4d763f56fc5c0497ec4455cf5b83f7d38d3e27"
     ),
 }
 UNITS: dict[str, tuple[str, bytes | None]] = {

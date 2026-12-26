@@ -2010,6 +2010,9 @@ When sweeping dependencies to latest releases:
   Full changelog review:
   [SDK v1.67.0 feature evaluation](research/sdk-v1.67.0-feature-evaluation.md).
 
+- 2026-12-26: Dependency sweep. mcp `2.3.0` -> `2.4.1`, harden-runner `v2.24.0` -> `v2.24.1`, and Python lockfiles were regenerated with uv 0.14.0, including checker-visible transitive maintenance updates. Heavyweight external artifacts were downloaded and hash-verified before pinning. The dependency checker reports zero non-deferred outdated rows after the sweep. Full changelog review: [dependency sweep 2026-12-26](research/dependency-sweep-2026-12-26.md).
+  Repo-specific updates: KiCad nightly `202612170639+57cae348e7` -> `202612241626+984d9ebb91`, footprints `202612031745+eccfd9e53` -> `202612230713+a2aff25252`, symbols `202612070328+63659d974` -> `202612250021+376356ea0`, and CERN libraries `784193a8` -> `0bcf4896`.
+
 - 2026-12-18: Dependency sweep. sdk/tools `==1.67.0` -> `==1.73.1`,
   uv `==0.13.13` -> `==0.14.0`, pytest-xdist `3.8.0` -> `3.9.0`,
   ruff `0.17.6` -> `0.17.8`, and codeql-action v4.39.6 -> v4.39.7.
