@@ -102,7 +102,6 @@ Phoenix, connector, DC/DC-converter and switch symbols/footprints and
 regenerates the SQLite index/conversion logs. Provenance, license, and the
 submodule boundary are unchanged; no local library file is copied or edited.
 
-
 ## Follow-up server-image dependency evaluation: code-server, npm bundles, and docutils
 
 The expired bundled-Node waivers were re-evaluated against the complete
@@ -135,3 +134,30 @@ docutils resolves docutils 0.22.2 to 0.23.2 while also resolving fsspec
 without changing the repository's own runtime lock. The dependency checker
 now tracks the npm repatch pins, the workflow code-server replacement pin,
 and the docutils floor.
+
+## Follow-up evaluation: KiCad nightly 202612252254 and CERN libraries 00dd6458
+
+The KiCad GitLab compare `984d9ebb91..f1071ac573` (67 commits, 168 files)
+was reviewed. The largest upstream feature thread is support for file-less
+hierarchical sheets across the schematic editor, connectivity, copy/paste,
+sheet properties, hierarchy listings, pin editing, and the new ERC engine;
+the ERC change deliberately skips file-less child sheets in hierarchical
+label checks rather than weakening existing file-backed checks. Other
+adopted correctness fixes include UTF-8 decoding for DRC rule files and the
+DRC rule lexer, closed-polygon normalization without dropping collapsed
+polygons, schematic hierarchy scanning/path-key hardening, crash fixes for
+Select All and zero-sized rounded rectangles, preservation of pad/pin and
+pre-edit state, stackup total-thickness and complete custom-pad shape API
+fields, live-document job handling, and raytrace/material-boundary fixes.
+No repository migration is required: this repository consumes ERC/DRC through
+`kicad-cli` JSON and does not implement the new GUI file-less-sheet workflow
+or the additive board API fields. The exact Ubuntu 26.04 `.deb` artifact was
+downloaded and SHA-256 verified as
+`bf6ae312609c7447f51202322602b61449604d8d904ff590f52493a006afac17` before
+pinning.
+
+The CERN KiCad library update `0bcf4896..00dd6458` is one automated library
+bot regeneration. Its `CHECKSUMS` entries are exactly the same 9,533 lines
+after sorting; the conversion logs are reordered and gain one upstream
+lock-file warning. No symbol, footprint, 3D model, license, or provenance
+content changed, so adoption is pin currency only.
