@@ -15,9 +15,9 @@ upstream Specctra export limitation).
 | Content | Pin |
 |---|---|
 | Ubuntu | `26.04` |
-| KiCad | `202612080411+3092c2044b~190~ubuntu26.04.1` |
-| KiCad footprints | `202612031745+eccfd9e53~14~ubuntu26.04.1` |
-| KiCad symbols | `202612070328+63659d974~12~ubuntu26.04.1` |
+| KiCad | `202612241626+984d9ebb91~194~ubuntu26.04.1` |
+| KiCad footprints | `202612230713+a2aff25252~14~ubuntu26.04.1` |
+| KiCad symbols | `202612250021+376356ea0~12~ubuntu26.04.1` |
 | Konnect | `v0.13.0`, release commit and SHA-256 in the Dockerfile |
 | IBM Semeru Open JRE | `27.0.1.10`, release tarball SHA-256 in the Dockerfile |
 | FreeRouting | `v2.6.0`, release JAR SHA-256 in the Dockerfile |
