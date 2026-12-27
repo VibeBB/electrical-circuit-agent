@@ -462,14 +462,86 @@ def check_pypi(
     return statuses
 
 
+_YANKED_RE = re.compile(
+    r"([A-Za-z0-9][A-Za-z0-9_.-]*)\s*"
+    r"(?:==\s*([A-Za-z0-9_.+-]+)|([<>!=~]+[^\s,<>!=~)]+(?:,[<>!=~]+[^\s,<>!=~)]+)*))"
+    r"\s+(?:was|were)\s+yanked"
+)
+
+
+def _yanked_lock_statuses(
+    exc: BaseException,
+    fetch_json: FetchJson,
+) -> list[Status]:
+    """Return outdated rows when `uv lock --upgrade` fails due to a yanked package."""
+    text = "\n".join(
+        part
+        for part in (
+            str(exc),
+            str(getattr(exc, "stdout", "") or ""),
+            str(getattr(exc, "stderr", "") or ""),
+        )
+        if part
+    )
+    seen: set[tuple[str, str]] = set()
+    statuses: list[Status] = []
+    for match in _YANKED_RE.finditer(text):
+        pkg = match.group(1)
+        yanked_ver = (match.group(2) or match.group(3) or "").strip()
+        key = (pkg.lower(), yanked_ver)
+        if key in seen:
+            continue
+        seen.add(key)
+        latest = "?"
+        try:
+            payload: Any = fetch_json(f"https://pypi.org/pypi/{pkg}/json")
+            info: Any = payload["info"]
+            candidate: Any = info["version"]
+            is_yanked = bool(info.get("yanked"))
+            if (
+                isinstance(candidate, str)
+                and candidate
+                and not is_yanked
+                and candidate != yanked_ver
+            ):
+                latest = candidate
+        except Exception:
+            latest = "?"
+        has_replacement = latest != "?"
+        note = (
+            "yanked on PyPI (uv lock); check constraints to unblock"
+            if has_replacement
+            else "yanked on PyPI (uv lock); no non-yanked release found"
+        )
+        statuses.append(
+            Status(
+                f"{pkg} (transitive)",
+                yanked_ver,
+                latest,
+                "uv.lock",
+                has_replacement,
+                note,
+                fetch_failed=not has_replacement,
+            )
+        )
+    return statuses
+
+
 def check_pypi_lock(
     repo_root: Path,
     direct_names: set[str],
     *,
     run_uv: RunUv = _default_run_uv,
+    fetch_json: FetchJson = _default_json,
 ) -> list[Status]:
     """Transitive drift per `uv lock --upgrade --dry-run` (Update/Add/Remove lines)."""
-    output = run_uv(["uv", "lock", "--upgrade", "--dry-run"], repo_root)
+    try:
+        output = run_uv(["uv", "lock", "--upgrade", "--dry-run"], repo_root)
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
+        yanked = _yanked_lock_statuses(exc, fetch_json)
+        if yanked:
+            return yanked
+        raise
     statuses: list[Status] = []
     for line in output.splitlines():
         for pattern, kind in _LOCK_PATTERNS:
