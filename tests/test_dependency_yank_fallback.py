@@ -40,3 +40,40 @@ def test_check_pypi_lock_reraises_non_yank_error(tmp_path: Path) -> None:
 
     with pytest.raises(subprocess.CalledProcessError):
         cdu.check_pypi_lock(tmp_path, set(), run_uv=failing_uv)
+
+
+def test_yanked_range_and_no_replacement_cases(tmp_path: Path) -> None:
+    def failing_range(command: list[str], cwd: Path) -> str:
+        raise subprocess.CalledProcessError(
+            1,
+            command,
+            stderr="error: example-pkg>=1.0.0,<=1.0.2 were yanked (reason: broken)",
+        )
+
+    rows = cdu.check_pypi_lock(
+        tmp_path,
+        set(),
+        run_uv=failing_range,
+        fetch_json=lambda _url: {"info": {"version": "1.0.3", "yanked": False}},
+    )
+    assert len(rows) == 1
+    assert rows[0].current == ">=1.0.0,<=1.0.2"
+    assert rows[0].latest == "1.0.3"
+    assert rows[0].outdated is True
+
+    def failing_same(command: list[str], cwd: Path) -> str:
+        raise subprocess.CalledProcessError(
+            1,
+            command,
+            stderr="error: solo-pkg==2.0.0 was yanked",
+        )
+
+    rows_same = cdu.check_pypi_lock(
+        tmp_path,
+        set(),
+        run_uv=failing_same,
+        fetch_json=lambda _url: {"info": {"version": "2.0.0", "yanked": True}},
+    )
+    assert len(rows_same) == 1
+    assert rows_same[0].latest == "?"
+    assert rows_same[0].outdated is False

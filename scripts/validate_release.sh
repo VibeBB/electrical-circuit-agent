@@ -42,8 +42,12 @@ releases_json=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per
   fail "Cannot query GitHub Releases for $GITHUB_REPOSITORY"
 jq -e 'length > 0 and all(.[]; type == "array") and all(.[][]; .tag_name | type == "string")' <<< "$releases_json" >/dev/null ||
   fail "Cannot confirm there is no existing Release for $GITHUB_REF_NAME (unexpected API payload)"
-if jq -e --arg tag "$GITHUB_REF_NAME" 'any(.[][]; .tag_name == $tag)' <<< "$releases_json" >/dev/null; then
+rc=0
+jq -e --arg tag "$GITHUB_REF_NAME" 'any(.[][]; .tag_name == $tag)' <<< "$releases_json" >/dev/null || rc=$?
+if [ "$rc" -eq 0 ]; then
   fail "Release $GITHUB_REF_NAME already exists"
+elif [ "$rc" -ne 1 ]; then
+  fail "Cannot confirm there is no existing Release for $GITHUB_REF_NAME (jq exit $rc)"
 fi
 
 python3 -m scripts.validate_release_candidate "$@"
