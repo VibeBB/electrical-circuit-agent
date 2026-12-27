@@ -3,11 +3,11 @@ FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG KICAD_NIGHTLY_VERSION=202612252254+f1071ac573~194~ubuntu26.04.1
+ARG KICAD_NIGHTLY_VERSION=202612261626+1ed62b5336~194~ubuntu26.04.1
 ARG KICAD_NIGHTLY_FOOTPRINTS_VERSION=202612230713+a2aff25252~14~ubuntu26.04.1
 ARG KICAD_NIGHTLY_SYMBOLS_VERSION=202612250021+376356ea0~12~ubuntu26.04.1
-ARG KICAD_NIGHTLY_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612252254+f1071ac573~194~ubuntu26.04.1_amd64.deb
-ARG KICAD_NIGHTLY_DEB_SHA256=bf6ae312609c7447f51202322602b61449604d8d904ff590f52493a006afac17
+ARG KICAD_NIGHTLY_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly_202612261626+1ed62b5336~194~ubuntu26.04.1_amd64.deb
+ARG KICAD_NIGHTLY_DEB_SHA256=b827050bbb796a8eb3e86557a08f88da6885811b7af3a4c803a184888ba59fbf
 ARG KICAD_NIGHTLY_SYMBOLS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly-symbols_202612250021+376356ea0~12~ubuntu26.04.1_all.deb
 ARG KICAD_NIGHTLY_SYMBOLS_DEB_SHA256=31209a162f0c604f2e9001e66187a8f5a0df050b6ea0ea015c8ffdb078dddd94
 ARG KICAD_NIGHTLY_FOOTPRINTS_DEB_URL=https://launchpad.net/~kicad/+archive/ubuntu/kicad-dev-nightly/+files/kicad-nightly-footprints_202612230713+a2aff25252~14~ubuntu26.04.1_all.deb

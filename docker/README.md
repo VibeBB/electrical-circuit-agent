@@ -15,7 +15,7 @@ upstream Specctra export limitation).
 | Content | Pin |
 |---|---|
 | Ubuntu | `26.04` |
-| KiCad | `202612252254+f1071ac573~194~ubuntu26.04.1` |
+| KiCad | `202612261626+1ed62b5336~194~ubuntu26.04.1` |
 | KiCad footprints | `202612230713+a2aff25252~14~ubuntu26.04.1` |
 | KiCad symbols | `202612250021+376356ea0~12~ubuntu26.04.1` |
 | Konnect | `v0.13.0`, release commit and SHA-256 in the Dockerfile |
