@@ -256,3 +256,7 @@ RUN : "${SECURITY_UPDATE_CACHE_BUSTER}" \
 # Tighten the login.defs umask to 027 (Lynis AUTH-9328): the image has no
 # interactive users, so files created at runtime stay group-readable only.
 RUN printf 'UMASK 027\n' >> /etc/login.defs
+
+# CIS Docker DS-0026: the image is a batch CLI, not a long-running service —
+# mark the absence of a probe explicitly instead of leaving it undefined.
+HEALTHCHECK NONE

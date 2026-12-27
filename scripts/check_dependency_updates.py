@@ -462,14 +462,67 @@ def check_pypi(
     return statuses
 
 
+_YANKED_RE = re.compile(r"([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+-]+)\s+was\s+yanked")
+
+
+def _yanked_lock_statuses(
+    exc: BaseException,
+    fetch_json: FetchJson,
+) -> list[Status]:
+    """Return outdated rows when `uv lock --upgrade` fails due to a yanked package."""
+    text = "\n".join(
+        part
+        for part in (
+            str(exc),
+            str(getattr(exc, "stdout", "") or ""),
+            str(getattr(exc, "stderr", "") or ""),
+        )
+        if part
+    )
+    seen: set[tuple[str, str]] = set()
+    statuses: list[Status] = []
+    for match in _YANKED_RE.finditer(text):
+        pkg, yanked_ver = match.group(1), match.group(2)
+        key = (pkg.lower(), yanked_ver)
+        if key in seen:
+            continue
+        seen.add(key)
+        latest = "?"
+        try:
+            payload: Any = fetch_json(f"https://pypi.org/pypi/{pkg}/json")
+            candidate: Any = payload["info"]["version"]
+            if isinstance(candidate, str) and candidate:
+                latest = candidate
+        except Exception:
+            latest = "?"
+        statuses.append(
+            Status(
+                f"{pkg} (transitive)",
+                yanked_ver,
+                latest,
+                "uv.lock",
+                True,
+                "yanked on PyPI; upgrade required to unblock uv lock",
+            )
+        )
+    return statuses
+
+
 def check_pypi_lock(
     repo_root: Path,
     direct_names: set[str],
     *,
     run_uv: RunUv = _default_run_uv,
+    fetch_json: FetchJson = _default_json,
 ) -> list[Status]:
     """Transitive drift per `uv lock --upgrade --dry-run` (Update/Add/Remove lines)."""
-    output = run_uv(["uv", "lock", "--upgrade", "--dry-run"], repo_root)
+    try:
+        output = run_uv(["uv", "lock", "--upgrade", "--dry-run"], repo_root)
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
+        yanked = _yanked_lock_statuses(exc, fetch_json)
+        if yanked:
+            return yanked
+        raise
     statuses: list[Status] = []
     for line in output.splitlines():
         for pattern, kind in _LOCK_PATTERNS:

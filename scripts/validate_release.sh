@@ -38,9 +38,12 @@ gh api --paginate --slurp "$endpoint/deployment-branch-policies?per_page=100" | 
   length > 0 and all(.[]; .branch_policies | type == "array") and
   ([.[].branch_policies[] | {type, name}] == [{type: "tag", name: "v*"}])
 ' >/dev/null || fail "production must allow only the v* tag policy"
-gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg tag "$GITHUB_REF_NAME" '
-  length > 0 and all(.[]; type == "array") and
-  all(.[][]; (.tag_name | type == "string") and .tag_name != $tag)
-' >/dev/null || fail "Cannot confirm there is no existing Release for $GITHUB_REF_NAME"
+releases_json=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100") ||
+  fail "Cannot query GitHub Releases for $GITHUB_REPOSITORY"
+jq -e 'length > 0 and all(.[]; type == "array") and all(.[][]; .tag_name | type == "string")' <<< "$releases_json" >/dev/null ||
+  fail "Cannot confirm there is no existing Release for $GITHUB_REF_NAME (unexpected API payload)"
+if jq -e --arg tag "$GITHUB_REF_NAME" 'any(.[][]; .tag_name == $tag)' <<< "$releases_json" >/dev/null; then
+  fail "Release $GITHUB_REF_NAME already exists"
+fi
 
 python3 -m scripts.validate_release_candidate "$@"
