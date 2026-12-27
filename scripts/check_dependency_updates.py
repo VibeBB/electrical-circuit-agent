@@ -521,6 +521,7 @@ def _yanked_lock_statuses(
                 "uv.lock",
                 has_replacement,
                 note,
+                fetch_failed=not has_replacement,
             )
         )
     return statuses

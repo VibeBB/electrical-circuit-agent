@@ -77,3 +77,4 @@ def test_yanked_range_and_no_replacement_cases(tmp_path: Path) -> None:
     assert len(rows_same) == 1
     assert rows_same[0].latest == "?"
     assert rows_same[0].outdated is False
+    assert rows_same[0].fetch_failed is True
